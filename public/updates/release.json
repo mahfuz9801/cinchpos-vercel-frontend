@@ -1,25 +1,28 @@
 {
   "app": "CinchPOS",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "channel": "stable",
-  "releaseDate": "2026-11-06T15:42:40.927Z",
+  "releaseDate": "2026-11-15T08:15:37.982Z",
   "notes": [
     "Lightning-fast barcode scanning in POS billing window with O(1) indexed lookup and instant item adding.",
     "Eliminated search lag, main thread freezing, and input latency on large inventory databases during rapid barcode scanner input.",
     "Added hardware barcode scanner rapid burst detection and automatic search input auto-focus retention after adding bill items.",
     "Optimized inventory search ranking with ultra-fast string matching.",
-    "CinchPOS desktop has been rebuilt as version 1.0.15 for macOS and Windows."
+    "Customer records now scale to 2,000 indexed entries per workspace load, with fast repeat-customer phone lookup.",
+    "Only the owner or stock manager can delete a product. Every deletion retains a product snapshot and audit record.",
+    "The public online store has a redesigned catalog, category browsing, clear stock states, product images, and streamlined checkout.",
+    "CinchPOS desktop has been rebuilt as version 1.0.16 for macOS and Windows."
   ],
   "downloads": {
     "windows": {
       "fileName": "CinchPOS-Setup.exe",
       "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS-Setup.exe",
-      "sourceFile": "CinchPOS Setup 1.0.15.exe"
+      "sourceFile": "CinchPOS Setup 1.0.16.exe"
     },
     "mac": {
       "fileName": "CinchPOS.dmg",
       "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS.dmg",
-      "sourceFile": "CinchPOS-1.0.15-arm64.dmg"
+      "sourceFile": "CinchPOS-1.0.16-arm64.dmg"
     }
   },
   "updateFeed": {

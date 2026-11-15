@@ -1,8 +1,8 @@
-version: 1.0.15
+version: 1.0.16
 files:
-  - url: CinchPOS-1.0.15-arm64-mac.zip
-    sha512: pkn4wzoEzjCXEvaxGJvQFtkAJPAlgDikvy9rb1+Gk1lI++NpiqQ2pHOtohDXWJmm21nE/NBKB3IUNmMsPb+wxw==
-    size: 173367502
-path: CinchPOS-1.0.15-arm64-mac.zip
-sha512: pkn4wzoEzjCXEvaxGJvQFtkAJPAlgDikvy9rb1+Gk1lI++NpiqQ2pHOtohDXWJmm21nE/NBKB3IUNmMsPb+wxw==
-releaseDate: '2026-11-06T15:42:40.927Z'
+  - url: CinchPOS-1.0.16-arm64-mac.zip
+    sha512: AUu+ogsZ6k3aml2YbU7qkWqhhyTD0oafz+r7T+WxA501n3cnp/9KzlLnNS7vPlk/Svr3fPVcCtoxNJYSNdAevg==
+    size: 173371613
+path: CinchPOS-1.0.16-arm64-mac.zip
+sha512: AUu+ogsZ6k3aml2YbU7qkWqhhyTD0oafz+r7T+WxA501n3cnp/9KzlLnNS7vPlk/Svr3fPVcCtoxNJYSNdAevg==
+releaseDate: '2026-11-15T08:15:37.982Z'

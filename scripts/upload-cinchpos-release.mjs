@@ -29,7 +29,7 @@ function parseVersion(argv) {
   if (flagIndex >= 0 && argv[flagIndex + 1]) {
     return argv[flagIndex + 1];
   }
-  return process.env.CINCHPOS_RELEASE_VERSION || "1.0.15";
+  return process.env.CINCHPOS_RELEASE_VERSION || "1.0.16";
 }
 
 function requiredFile(distDir, fileName) {
@@ -185,7 +185,10 @@ async function main() {
       "Eliminated search lag, main thread freezing, and input latency on large inventory databases during rapid barcode scanner input.",
       "Added hardware barcode scanner rapid burst detection and automatic search input auto-focus retention after adding bill items.",
       "Optimized inventory search ranking with ultra-fast string matching.",
-      "CinchPOS desktop has been rebuilt as version 1.0.15 for macOS and Windows."
+      "Customer records now scale to 2,000 indexed entries per workspace load, with fast repeat-customer phone lookup.",
+      "Only the owner or stock manager can delete a product. Every deletion retains a product snapshot and audit record.",
+      "The public online store has a redesigned catalog, category browsing, clear stock states, product images, and streamlined checkout.",
+      "CinchPOS desktop has been rebuilt as version 1.0.16 for macOS and Windows."
     ],
     downloads: {
       windows: {
