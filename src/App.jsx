@@ -1029,6 +1029,7 @@ function OnlineStorePage({ storeSlug }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
   const [cart, setCart] = useState({});
   const [customer, setCustomer] = useState({ name: "", phone: "", email: "", address: "" });
   const [checkoutError, setCheckoutError] = useState("");
@@ -1057,9 +1058,15 @@ function OnlineStorePage({ storeSlug }) {
     };
   }, [storeSlug]);
 
+  const categories = useMemo(() => {
+    const values = products
+      .map((product) => String(product.category || "").trim())
+      .filter(Boolean);
+    return ["All", ...Array.from(new Set(values)).sort((first, second) => first.localeCompare(second))];
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return products;
     return products.filter((product) => {
       const haystack = [
         product.name,
@@ -1069,14 +1076,19 @@ function OnlineStorePage({ storeSlug }) {
       ]
         .join(" ")
         .toLowerCase();
-      return haystack.includes(query);
+      const categoryMatches = activeCategory === "All" || String(product.category || "").trim() === activeCategory;
+      return categoryMatches && (!query || haystack.includes(query));
     });
-  }, [products, search]);
+  }, [activeCategory, products, search]);
+
+  const productsByKey = useMemo(() => (
+    new Map(products.map((product) => [String(product.product_key || product.id), product]))
+  ), [products]);
 
   const cartLines = useMemo(() => (
     Object.entries(cart)
       .map(([productKey, quantity]) => {
-        const product = products.find((item) => item.product_key === productKey || item.id === productKey);
+        const product = productsByKey.get(productKey);
         if (!product) return null;
         return {
           product,
@@ -1086,10 +1098,11 @@ function OnlineStorePage({ storeSlug }) {
         };
       })
       .filter(Boolean)
-  ), [cart, products]);
+  ), [cart, productsByKey]);
 
   const cartTotal = cartLines.reduce((sum, line) => sum + line.lineTotal, 0);
   const cartQuantity = cartLines.reduce((sum, line) => sum + line.quantity, 0);
+  const inStockProducts = products.filter((product) => Number(product.stock || 0) > 0).length;
 
   function productKey(product) {
     return product.product_key || product.id;
@@ -1175,11 +1188,10 @@ function OnlineStorePage({ storeSlug }) {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-cinch-soft px-4 py-10 text-cinch-black dark:bg-cinch-black dark:text-cinch-soft">
-        <section className="mx-auto max-w-5xl rounded-[2rem] border border-cinch-muted/20 bg-cinch-soft p-8 shadow-soft dark:bg-cinch-charcoal">
-          <span className="chip">CinchPOS Online Store</span>
-          <h1 className="mt-4 font-display text-4xl font-bold tracking-[-0.06em]">Loading store...</h1>
-          <p className="mt-3 text-sm font-bold text-cinch-muted dark:text-cinch-slate">Fetching live products and prices.</p>
+      <main className="min-h-screen bg-cinch-soft px-4 py-10 text-cinch-black">
+        <section className="mx-auto max-w-6xl border border-cinch-muted/20 bg-white p-8 shadow-soft">
+          <p className="text-sm font-bold text-cinch-forest">Preparing the catalog</p>
+          <h1 className="mt-2 font-display text-3xl font-bold">Loading products...</h1>
         </section>
       </main>
     );
@@ -1187,100 +1199,113 @@ function OnlineStorePage({ storeSlug }) {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-cinch-soft px-4 py-10 text-cinch-black dark:bg-cinch-black dark:text-cinch-soft">
-        <section className="mx-auto max-w-5xl rounded-[2rem] border border-cinch-muted/20 bg-cinch-soft p-8 shadow-soft dark:bg-cinch-charcoal">
-          <span className="chip">Store unavailable</span>
-          <h1 className="mt-4 font-display text-4xl font-bold tracking-[-0.06em]">This online store could not be opened.</h1>
-          <p className="mt-3 text-sm font-bold text-cinch-muted dark:text-cinch-slate">{error}</p>
+      <main className="min-h-screen bg-cinch-soft px-4 py-10 text-cinch-black">
+        <section className="mx-auto max-w-6xl border border-cinch-danger/25 bg-white p-8 shadow-soft">
+          <p className="text-sm font-bold text-cinch-danger">Store unavailable</p>
+          <h1 className="mt-2 font-display text-3xl font-bold">This shop cannot be opened right now.</h1>
+          <p className="mt-3 text-sm font-semibold text-cinch-muted">{error}</p>
         </section>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-cinch-soft px-4 py-6 text-cinch-black dark:bg-cinch-black dark:text-cinch-soft sm:py-8">
-      <section className="mx-auto max-w-7xl">
-        <header className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] p-4 sm:p-5">
+    <main className="min-h-screen bg-[#f4f8f5] text-cinch-black">
+      <header className="border-b border-cinch-muted/15 bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <img
               src={store?.logo_url || "/assets/logo-cinchpos-mark.png"}
-              alt=""
-              className="h-14 w-14 rounded-2xl object-cover ring-1 ring-cinch-muted/30"
+              alt={store?.store_name || "Store"}
+              className="h-12 w-12 rounded-lg object-cover ring-1 ring-cinch-muted/25"
             />
             <div className="min-w-0">
-              <span className="chip">CinchPOS Online Store</span>
-              <h1 className="mt-2 truncate font-display text-2xl font-bold tracking-[-0.05em] sm:text-4xl">
+              <p className="text-xs font-extrabold uppercase text-cinch-forest">Online store</p>
+              <h1 className="truncate font-display text-2xl font-bold">
                 {store?.store_name || "Online Store"}
               </h1>
-              <p className="mt-1 max-w-2xl text-xs font-bold text-cinch-muted dark:text-cinch-slate sm:text-sm">
+              <p className="mt-1 max-w-2xl text-xs font-semibold text-cinch-muted sm:text-sm">
                 {store?.address || "Products available for online checkout."}
               </p>
             </div>
           </div>
-          <div className="rounded-2xl border border-cinch-muted/20 bg-cinch-soft px-4 py-3 text-sm font-black dark:border-cinch-slate/20 dark:bg-cinch-panel">
-            {cartQuantity} item{cartQuantity === 1 ? "" : "s"} | {currency(cartTotal)}
-          </div>
-        </header>
+          <a className="rounded-lg border border-cinch-forest/30 px-4 py-2 text-sm font-extrabold text-cinch-forest" href="#checkout">
+            Cart {cartQuantity} | {currency(cartTotal)}
+          </a>
+        </div>
+      </header>
 
-        <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
-          <section className="glass-card rounded-[1.5rem] p-4 sm:p-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <section>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold tracking-[-0.05em]">Products</h2>
-                <p className="mt-1 text-sm font-bold text-cinch-muted dark:text-cinch-slate">
-                  {filteredProducts.length} of {products.length} product{products.length === 1 ? "" : "s"} available.
-                </p>
+                <p className="text-sm font-bold text-cinch-forest">{inStockProducts} products ready to order</p>
+                <h2 className="mt-1 font-display text-3xl font-bold">Shop the catalog</h2>
               </div>
-              <label className="grid min-w-[240px] gap-2 text-sm font-black sm:min-w-[320px]">
-                Search
+              <label className="grid w-full max-w-md gap-2 text-sm font-bold">
+                Find a product
                 <input
-                  className="rounded-2xl border border-cinch-muted/25 bg-cinch-soft px-4 py-3 text-sm font-bold text-cinch-black outline-none placeholder:text-cinch-muted focus:border-cinch-emerald dark:border-cinch-slate/20 dark:bg-cinch-panel dark:text-cinch-soft dark:placeholder:text-cinch-slate"
-                  placeholder="Search product or barcode"
+                  className="rounded-lg border border-cinch-muted/30 bg-white px-4 py-3 text-sm font-semibold outline-none placeholder:text-cinch-muted focus:border-cinch-emerald focus:ring-2 focus:ring-cinch-mint/70"
+                  placeholder="Search by name, category, or barcode"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
             </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
+              {categories.map((category) => (
+                <button
+                  type="button"
+                  key={category}
+                  className={`shrink-0 rounded-lg border px-3 py-2 text-sm font-bold transition ${activeCategory === category ? "border-cinch-forest bg-cinch-forest text-white" : "border-cinch-muted/25 bg-white text-cinch-forest hover:border-cinch-forest/60"}`}
+                  onClick={() => setActiveCategory(category)}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {filteredProducts.map((product) => {
                 const key = productKey(product);
                 const quantity = cart[key] || 0;
                 const stock = Math.floor(Number(product.stock || 0));
+                const sale = Math.max(0, Number(product.mrp || 0) - Number(product.online_price || 0));
                 return (
-                  <article key={key} className="rounded-[1.25rem] border border-cinch-muted/20 bg-cinch-soft/95 p-4 dark:border-cinch-slate/15 dark:bg-cinch-panel">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate font-display text-lg font-bold tracking-[-0.04em]">{product.name}</h3>
-                        <p className="mt-1 text-xs font-bold text-cinch-muted dark:text-cinch-slate">
-                          Barcode {product.barcode || "Not added"}
-                        </p>
-                      </div>
-                      <span className="rounded-2xl bg-cinch-mint px-3 py-2 text-xs font-black text-cinch-black">
-                        {stock} left
+                  <article key={key} className="overflow-hidden border border-cinch-muted/20 bg-white shadow-sm">
+                    <div className="relative aspect-[4/3] bg-cinch-soft">
+                      <img
+                        src={product.image_url || "/assets/logo-cinchpos-mark.png"}
+                        alt={product.name}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                      <span className={`absolute right-3 top-3 rounded-lg px-2 py-1 text-xs font-extrabold ${stock ? "bg-cinch-mint text-cinch-black" : "bg-cinch-danger text-white"}`}>
+                        {stock ? `${stock} in stock` : "Out of stock"}
                       </span>
                     </div>
-                    <div className="mt-4 flex items-end justify-between gap-3">
-                      <div>
-                        <span className="text-xs font-black uppercase text-cinch-muted dark:text-cinch-slate">Online Price</span>
-                        <strong className="block font-display text-2xl tracking-[-0.05em]">{currency(product.online_price)}</strong>
-                        {Number(product.mrp || 0) > Number(product.online_price || 0) ? (
-                          <small className="text-xs font-bold text-cinch-muted dark:text-cinch-slate">
-                            MRP {currency(product.mrp)}
-                          </small>
-                        ) : null}
-                      </div>
-                      {quantity ? (
-                        <div className="flex items-center rounded-2xl border border-cinch-muted/25 bg-cinch-soft dark:border-cinch-slate/20 dark:bg-cinch-charcoal">
-                          <button className="px-3 py-2 font-black" onClick={() => setCartQuantity(product, quantity - 1)}>-</button>
-                          <span className="min-w-8 text-center text-sm font-black">{quantity}</span>
-                          <button className="px-3 py-2 font-black" onClick={() => setCartQuantity(product, quantity + 1)}>+</button>
+                    <div className="p-4">
+                      <p className="truncate text-xs font-bold uppercase text-cinch-muted">{product.category || "General"}</p>
+                      <h3 className="mt-1 truncate font-display text-xl font-bold">{product.name}</h3>
+                      <div className="mt-4 flex items-end justify-between gap-3">
+                        <div>
+                          <strong className="block text-xl">{currency(product.online_price)}</strong>
+                          {sale > 0 ? <span className="text-xs font-bold text-cinch-success">Save {currency(sale)}</span> : <span className="text-xs font-semibold text-cinch-muted">GST included</span>}
                         </div>
-                      ) : (
-                        <button className="primary-button px-4 py-2" disabled={!stock} onClick={() => addToCart(product)}>
-                          {stock ? "Add" : "Out"}
-                        </button>
-                      )}
+                        {quantity ? (
+                          <div className="flex items-center border border-cinch-muted/25 bg-white">
+                            <button type="button" className="px-3 py-2 font-black" aria-label={`Decrease ${product.name}`} onClick={() => setCartQuantity(product, quantity - 1)}>-</button>
+                            <span className="min-w-8 text-center text-sm font-black">{quantity}</span>
+                            <button type="button" className="px-3 py-2 font-black" aria-label={`Increase ${product.name}`} onClick={() => setCartQuantity(product, quantity + 1)}>+</button>
+                          </div>
+                        ) : (
+                          <button type="button" className="rounded-lg bg-cinch-forest px-4 py-2 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={!stock} onClick={() => addToCart(product)}>
+                            Add
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </article>
                 );
@@ -1288,77 +1313,65 @@ function OnlineStorePage({ storeSlug }) {
             </div>
 
             {!filteredProducts.length ? (
-              <div className="mt-5 rounded-[1.25rem] border border-cinch-muted/20 bg-cinch-soft/95 p-5 text-sm font-bold text-cinch-muted dark:bg-cinch-panel dark:text-cinch-slate">
-                No products matched your search.
+              <div className="border border-dashed border-cinch-muted/35 bg-white p-8 text-center text-sm font-semibold text-cinch-muted">
+                No products match this search.
               </div>
             ) : null}
           </section>
 
-          <aside className="glass-card h-fit rounded-[1.5rem] p-4 sm:p-5">
-            <h2 className="font-display text-2xl font-bold tracking-[-0.05em]">Checkout</h2>
-            <div className="mt-4 grid gap-3">
+          <aside id="checkout" className="h-fit border border-cinch-muted/20 bg-white p-5 shadow-soft lg:sticky lg:top-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-display text-2xl font-bold">Your cart</h2>
+              <span className="text-sm font-bold text-cinch-muted">{cartQuantity} item{cartQuantity === 1 ? "" : "s"}</span>
+            </div>
+            <div className="mt-5 grid gap-3">
               {cartLines.length ? cartLines.map((line) => (
-                <div key={line.productKey} className="rounded-[1rem] border border-cinch-muted/20 bg-cinch-soft/90 p-3 text-sm font-bold dark:bg-cinch-panel">
+                <div key={line.productKey} className="border-b border-cinch-muted/15 pb-3 text-sm font-bold">
                   <div className="flex justify-between gap-3">
                     <span>{line.product.name}</span>
                     <strong>{currency(line.lineTotal)}</strong>
                   </div>
-                  <small className="mt-1 block text-cinch-muted dark:text-cinch-slate">
+                  <small className="mt-1 block text-cinch-muted">
                     {line.quantity} x {currency(line.product.online_price)}
                   </small>
                 </div>
               )) : (
-                <p className="rounded-[1rem] border border-cinch-muted/20 bg-cinch-soft/90 p-4 text-sm font-bold text-cinch-muted dark:bg-cinch-panel dark:text-cinch-slate">
-                  Add products to start checkout.
+                <p className="border border-dashed border-cinch-muted/30 bg-cinch-soft p-4 text-sm font-semibold text-cinch-muted">
+                  Add a product to begin your order.
                 </p>
               )}
             </div>
 
             <div className="my-5 flex items-center justify-between border-y border-cinch-muted/20 py-4">
-              <span className="text-sm font-black">Total</span>
-              <strong className="font-display text-3xl tracking-[-0.06em]">{currency(cartTotal)}</strong>
+              <span className="text-sm font-extrabold">Order total</span>
+              <strong className="font-display text-3xl">{currency(cartTotal)}</strong>
             </div>
 
             <form className="grid gap-3" onSubmit={submitCheckout}>
-              <input
-                className="rounded-2xl border border-cinch-muted/25 bg-cinch-soft px-4 py-3 text-sm font-bold text-cinch-black outline-none placeholder:text-cinch-muted focus:border-cinch-emerald dark:border-cinch-slate/20 dark:bg-cinch-panel dark:text-cinch-soft dark:placeholder:text-cinch-slate"
-                placeholder="Customer name"
-                value={customer.name}
-                onChange={(event) => setCustomer((current) => ({ ...current, name: event.target.value }))}
-                required
-              />
-              <input
-                className="rounded-2xl border border-cinch-muted/25 bg-cinch-soft px-4 py-3 text-sm font-bold text-cinch-black outline-none placeholder:text-cinch-muted focus:border-cinch-emerald dark:border-cinch-slate/20 dark:bg-cinch-panel dark:text-cinch-soft dark:placeholder:text-cinch-slate"
-                inputMode="numeric"
-                placeholder="10 digit phone"
-                value={customer.phone}
-                onChange={(event) => setCustomer((current) => ({ ...current, phone: event.target.value }))}
-                required
-              />
-              <input
-                className="rounded-2xl border border-cinch-muted/25 bg-cinch-soft px-4 py-3 text-sm font-bold text-cinch-black outline-none placeholder:text-cinch-muted focus:border-cinch-emerald dark:border-cinch-slate/20 dark:bg-cinch-panel dark:text-cinch-soft dark:placeholder:text-cinch-slate"
-                type="email"
-                placeholder="Email optional"
-                value={customer.email}
-                onChange={(event) => setCustomer((current) => ({ ...current, email: event.target.value }))}
-              />
-              <textarea
-                className="min-h-24 rounded-2xl border border-cinch-muted/25 bg-cinch-soft px-4 py-3 text-sm font-bold text-cinch-black outline-none placeholder:text-cinch-muted focus:border-cinch-emerald dark:border-cinch-slate/20 dark:bg-cinch-panel dark:text-cinch-soft dark:placeholder:text-cinch-slate"
-                placeholder="Address optional"
-                value={customer.address}
-                onChange={(event) => setCustomer((current) => ({ ...current, address: event.target.value }))}
-              />
-              {checkoutError ? <p className="rounded-2xl bg-cinch-danger/10 px-4 py-3 text-sm font-black text-cinch-danger">{checkoutError}</p> : null}
-              <button className="primary-button w-full" disabled={checkoutBusy || !cartLines.length}>
+              <p className="text-sm font-extrabold">Customer details</p>
+              <label className="grid gap-1 text-xs font-bold text-cinch-muted">Name
+                <input className="rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" placeholder="Full name" value={customer.name} onChange={(event) => setCustomer((current) => ({ ...current, name: event.target.value }))} required />
+              </label>
+              <label className="grid gap-1 text-xs font-bold text-cinch-muted">Phone
+                <input className="rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" inputMode="numeric" placeholder="10 digit phone" value={customer.phone} onChange={(event) => setCustomer((current) => ({ ...current, phone: event.target.value }))} required />
+              </label>
+              <label className="grid gap-1 text-xs font-bold text-cinch-muted">Email <span className="font-medium">(optional)</span>
+                <input className="rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" type="email" placeholder="name@example.com" value={customer.email} onChange={(event) => setCustomer((current) => ({ ...current, email: event.target.value }))} />
+              </label>
+              <label className="grid gap-1 text-xs font-bold text-cinch-muted">Delivery address <span className="font-medium">(optional)</span>
+                <textarea className="min-h-20 rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" placeholder="Address" value={customer.address} onChange={(event) => setCustomer((current) => ({ ...current, address: event.target.value }))} />
+              </label>
+              {checkoutError ? <p className="bg-cinch-danger/10 px-3 py-2 text-sm font-bold text-cinch-danger">{checkoutError}</p> : null}
+              <button className="rounded-lg bg-cinch-forest px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={checkoutBusy || !cartLines.length}>
                 {checkoutBusy ? "Placing order..." : "Checkout"}
               </button>
             </form>
 
             {createdOrder ? (
-              <div className="mt-5 rounded-[1.25rem] border border-cinch-emerald/40 bg-cinch-mint/15 p-4 dark:bg-cinch-line/70">
+              <div className="mt-5 border border-cinch-emerald/40 bg-cinch-mint/20 p-4">
                 <strong className="block text-sm">Order placed: {createdOrder.invoice_number}</strong>
-                <p className="mt-1 text-xs font-bold text-cinch-muted dark:text-cinch-slate">Download the invoice for this checkout.</p>
-                <button className="secondary-button mt-3 w-full" onClick={downloadCreatedInvoice}>
+                <p className="mt-1 text-xs font-semibold text-cinch-muted">Your order has been received.</p>
+                <button type="button" className="mt-3 w-full rounded-lg border border-cinch-forest/40 px-3 py-2 text-sm font-extrabold text-cinch-forest" onClick={downloadCreatedInvoice}>
                   Download Invoice
                 </button>
               </div>
