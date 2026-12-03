@@ -11,7 +11,7 @@ const downloadLinks = {
   mac: import.meta.env.VITE_MAC_DOWNLOAD_URL || hostedDownloadLinks.mac
 };
 
-const publicApiBaseUrl = (import.meta.env.VITE_CINCHPOS_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
+const publicApiBaseUrl = (import.meta.env.VITE_CINCHPOS_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
 const navItems = [
   { id: "home", label: "Home", path: "/" },
@@ -204,13 +204,13 @@ function App() {
 
 function parseOnlineStoreSlug() {
   const path = window.location.pathname.replace(/\/+$/, "");
-  const match = path.match(/^\/([^/]+)\/online(?:-|%20| )store$/i);
+  const match = path.match(/^\/(?:store\/)?([^/]+)\/online(?:-|%20| )store$/i);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
 function publicApiCandidates(path) {
   const sameOrigin = window.location.origin.replace(/\/+$/, "");
-  return [...new Set([publicApiBaseUrl, sameOrigin].filter(Boolean))]
+  return [...new Set([sameOrigin, publicApiBaseUrl].filter(Boolean))]
     .map((baseUrl) => `${baseUrl}${path}`);
 }
 
