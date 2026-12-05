@@ -1,8 +1,8 @@
-version: 1.0.16
+version: 1.0.18
 files:
-  - url: https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/CinchPOS-Setup-1.0.16.exe
-    sha512: LR2THTIZllC0L8oW8xli94l7MBLDPZt3CR/c9n9938p1u+OKS3GM4Q3zXD0BMokhFl0ygH/PODNEAfa1/mIs0A==
-    size: 149887389
-path: https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/CinchPOS-Setup-1.0.16.exe
-sha512: LR2THTIZllC0L8oW8xli94l7MBLDPZt3CR/c9n9938p1u+OKS3GM4Q3zXD0BMokhFl0ygH/PODNEAfa1/mIs0A==
-releaseDate: '2026-11-15T08:15:37.982Z'
+  - url: https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/CinchPOS-Setup-1.0.18.exe
+    sha512: +Hwd++rryDfqSXY819X0RrXl8lCA+a8KebBtLQeRE7KWwcfeeSBAkY9QPXkmdKK9iv+KrufoBqqgEbfTG4TE2w==
+    size: 149640848
+path: https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/CinchPOS-Setup-1.0.18.exe
+sha512: +Hwd++rryDfqSXY819X0RrXl8lCA+a8KebBtLQeRE7KWwcfeeSBAkY9QPXkmdKK9iv+KrufoBqqgEbfTG4TE2w==
+releaseDate: '2026-12-05T14:52:19.673Z'

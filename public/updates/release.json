@@ -1,28 +1,28 @@
 {
   "app": "CinchPOS",
-  "version": "1.0.16",
+  "version": "1.0.18",
   "channel": "stable",
-  "releaseDate": "2026-11-15T08:15:37.982Z",
+  "releaseDate": "2026-12-05T14:52:19.673Z",
   "notes": [
-    "Lightning-fast barcode scanning in POS billing window with O(1) indexed lookup and instant item adding.",
-    "Eliminated search lag, main thread freezing, and input latency on large inventory databases during rapid barcode scanner input.",
-    "Added hardware barcode scanner rapid burst detection and automatic search input auto-focus retention after adding bill items.",
-    "Optimized inventory search ranking with ultra-fast string matching.",
-    "Customer records now scale to 2,000 indexed entries per workspace load, with fast repeat-customer phone lookup.",
-    "Only the owner or stock manager can delete a product. Every deletion retains a product snapshot and audit record.",
-    "The public online store has a redesigned catalog, category browsing, clear stock states, product images, and streamlined checkout.",
-    "CinchPOS desktop has been rebuilt as version 1.0.16 for macOS and Windows."
+    "CinchPOS opens the billing workspace without waiting for the local service to finish starting.",
+    "macOS fallback updates now replace and reopen the installed CinchPOS app instead of only opening a download.",
+    "Published online stores use the live website API directly for reliable public store loading.",
+    "Added a clear owner and stock-manager Delete Product action in Inventory with an audit record.",
+    "Added lightweight page-transition and click feedback effects.",
+    "CinchPOS desktop has been rebuilt as version 1.0.18 for macOS and Windows."
   ],
   "downloads": {
     "windows": {
       "fileName": "CinchPOS-Setup.exe",
       "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS-Setup.exe",
-      "sourceFile": "CinchPOS Setup 1.0.16.exe"
+      "sourceFile": "CinchPOS Setup 1.0.18.exe"
     },
     "mac": {
-      "fileName": "CinchPOS.dmg",
-      "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS.dmg",
-      "sourceFile": "CinchPOS-1.0.16-arm64.dmg"
+      "fileName": "CinchPOS-mac.zip",
+      "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS-mac.zip",
+      "sourceFile": "CinchPOS-1.0.18-arm64-mac.zip",
+      "size": 173040668,
+      "sha512": "9q63ckcGtDQH4lpJ6F4IZEfNkYTTckORtvhVbJUirdUL9/30+/jW2ktLTOk44DZgsU6ZKS0InOilxRBmb49uLg=="
     }
   },
   "updateFeed": {
