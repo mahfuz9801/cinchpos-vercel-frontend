@@ -1,6 +1,22 @@
 import { deviceBlobPath, readDevice, readRequestJSON, safeId, sendJSON, writeDevice } from "../_lib/admin-telemetry.mjs";
 
+function allowDesktopHeartbeat(request, response) {
+  const origin = String(request.headers.origin || "");
+  const allowed = origin === "cinchpos://app" || /^http:\/\/localhost(?::\d+)?$/.test(origin);
+  if (!allowed) return;
+  response.setHeader("Access-Control-Allow-Origin", origin);
+  response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  response.setHeader("Vary", "Origin");
+}
+
 export default async function handler(request, response) {
+  allowDesktopHeartbeat(request, response);
+  if (request.method === "OPTIONS") {
+    response.statusCode = 204;
+    response.end();
+    return;
+  }
   if (request.method !== "POST") {
     response.setHeader("Allow", "POST");
     return sendJSON(response, 405, { error: "Method not allowed." });
