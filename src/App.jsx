@@ -194,12 +194,95 @@ function currency(value) {
 }
 
 function App() {
+  if (window.location.pathname.replace(/\/+$/, "") === "/owner") {
+    return <OwnerPortalPage />;
+  }
   const onlineStoreSlug = parseOnlineStoreSlug();
   if (onlineStoreSlug) {
     return <OnlineStorePage storeSlug={onlineStoreSlug} />;
   }
 
   return <MarketingApp />;
+}
+
+function OwnerPortalPage() {
+  const [accessKey, setAccessKey] = useState(() => window.sessionStorage.getItem("cinchpos-owner-key") || "");
+  const [draftKey, setDraftKey] = useState("");
+  const [devices, setDevices] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const loadDevices = async (key = accessKey) => {
+    if (!key) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/devices", { headers: { "x-cinchpos-admin-key": key }, cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Could not load devices.");
+      setDevices(Array.isArray(payload.devices) ? payload.devices : []);
+    } catch (requestError) {
+      setDevices([]);
+      setError(requestError.message || "Could not load devices.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadDevices(); }, []);
+  useEffect(() => {
+    if (!accessKey) return undefined;
+    const timer = window.setInterval(() => loadDevices(), 30000);
+    return () => window.clearInterval(timer);
+  }, [accessKey]);
+
+  const now = Date.now();
+  const onlineCount = devices.filter((device) => now - new Date(device.lastSeenAt).getTime() <= 15 * 60 * 1000).length;
+  const saveAccessKey = (event) => {
+    event.preventDefault();
+    const nextKey = draftKey.trim();
+    if (!nextKey) return;
+    window.sessionStorage.setItem("cinchpos-owner-key", nextKey);
+    setAccessKey(nextKey);
+    loadDevices(nextKey);
+  };
+
+  if (!accessKey) {
+    return <main className="min-h-screen bg-[#edf6f0] px-4 py-12 text-cinch-black">
+      <section className="mx-auto max-w-md border border-cinch-muted/20 bg-white p-7 shadow-soft">
+        <p className="text-sm font-bold text-cinch-forest">CinchPOS Owner</p>
+        <h1 className="mt-2 font-display text-3xl font-bold">Device Monitor</h1>
+        <p className="mt-3 text-sm text-cinch-muted">Enter your private owner key to monitor active CinchPOS installations.</p>
+        <form className="mt-6 grid gap-3" onSubmit={saveAccessKey}>
+          <input className="border border-cinch-muted/25 px-3 py-3" type="password" value={draftKey} onChange={(event) => setDraftKey(event.target.value)} placeholder="Owner access key" autoFocus />
+          <button className="bg-cinch-forest px-4 py-3 font-bold text-white" type="submit">Open Device Monitor</button>
+        </form>
+      </section>
+    </main>;
+  }
+
+  return <main className="min-h-screen bg-[#edf6f0] px-4 py-8 text-cinch-black sm:px-6">
+    <section className="mx-auto max-w-7xl">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-cinch-muted/20 pb-5">
+        <div><p className="text-sm font-bold text-cinch-forest">CinchPOS Owner</p><h1 className="mt-1 font-display text-3xl font-bold">Device Monitor</h1><p className="mt-1 text-sm text-cinch-muted">Live desktop presence only. Billing remains local and offline-safe.</p></div>
+        <div className="flex gap-2"><button className="border border-cinch-forest px-4 py-2 text-sm font-bold text-cinch-forest" type="button" onClick={() => loadDevices()}>Refresh</button><button className="border border-cinch-muted/25 px-4 py-2 text-sm font-bold" type="button" onClick={() => { window.sessionStorage.removeItem("cinchpos-owner-key"); setAccessKey(""); setDevices([]); }}>Lock</button></div>
+      </header>
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <article className="border border-cinch-muted/20 bg-white p-5"><p className="text-sm text-cinch-muted">Registered devices</p><strong className="mt-2 block text-3xl">{devices.length}</strong></article>
+        <article className="border border-cinch-muted/20 bg-white p-5"><p className="text-sm text-cinch-muted">Online now</p><strong className="mt-2 block text-3xl text-cinch-forest">{onlineCount}</strong></article>
+        <article className="border border-cinch-muted/20 bg-white p-5"><p className="text-sm text-cinch-muted">Offline</p><strong className="mt-2 block text-3xl">{Math.max(0, devices.length - onlineCount)}</strong></article>
+      </div>
+      <section className="mt-6 overflow-x-auto border border-cinch-muted/20 bg-white">
+        {error ? <p className="p-5 text-sm font-semibold text-cinch-danger">{error}</p> : null}
+        <table className="min-w-full text-left text-sm"><thead className="border-b border-cinch-muted/20 bg-[#f6faf7]"><tr><th className="px-4 py-3">Business</th><th className="px-4 py-3">Device</th><th className="px-4 py-3">Platform</th><th className="px-4 py-3">Version</th><th className="px-4 py-3">Last seen</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{devices.map((device) => {
+          const isOnline = now - new Date(device.lastSeenAt).getTime() <= 15 * 60 * 1000;
+          return <tr key={device.deviceId} className="border-b border-cinch-muted/10"><td className="px-4 py-3"><strong>{device.businessName || device.businessId}</strong><div className="mt-1 text-xs text-cinch-muted">{device.businessId}</div></td><td className="px-4 py-3 font-mono text-xs">{device.deviceId}</td><td className="px-4 py-3">{device.platform}</td><td className="px-4 py-3">{device.appVersion}</td><td className="px-4 py-3">{new Date(device.lastSeenAt).toLocaleString()}</td><td className="px-4 py-3"><span className={isOnline ? "bg-[#dff5e6] px-2 py-1 text-xs font-bold text-cinch-forest" : "bg-[#f2f3f3] px-2 py-1 text-xs font-bold text-cinch-muted"}>{isOnline ? "Online" : "Offline"}</span></td></tr>;
+        })}</tbody></table>
+        {!loading && !devices.length && !error ? <p className="p-6 text-sm text-cinch-muted">No devices have checked in yet.</p> : null}
+        {loading ? <p className="p-4 text-sm text-cinch-muted">Refreshing devices...</p> : null}
+      </section>
+    </section>
+  </main>;
 }
 
 function parseOnlineStoreSlug() {
