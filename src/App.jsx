@@ -26,42 +26,24 @@ const navItemById = Object.fromEntries(navItems.map((item) => [item.id, item]));
 const navItemByPath = Object.fromEntries(navItems.map((item) => [item.path, item]));
 
 const latestBuild = {
-  label: "August 29, 2026 build",
-  title: "CinchPOS 1.0.13 desktop release",
+  label: "December 2026 build",
+  title: "CinchPOS 1.0.18 desktop release",
   summary:
-    "This release fixes the long thermal bill compression at the print-engine level and adds the reference-based GSTR-1 Excel sales report. It also contains all billing, inventory, security, online-store, printing, and employee-access improvements from earlier releases.",
+    "CinchPOS 1.0.18 brings direct installer downloads from App Info, seamless Firebase release update feeds, immediate background billing workspace loading, and improved inventory and store sync.",
   highlights: [
-    "Installed CinchPOS apps are prompted to download version 1.0.13 and apply it with Restart & Update",
-    "Large thermal bills now use driver-safe fixed-scale pages instead of one oversized page that printer drivers shrink",
-    "Thermal printing measures only receipt content and preserves readable 100% text size across long bills",
-    "Sales Report can download a structured GSTR-1 Excel workbook based on the supplied reference format",
-    "Billing now deducts the sold quantity from the matching inventory item immediately",
-    "Products can be saved without a barcode when item name, MRP, and selling price are present",
-    "Long thermal bills use their natural continuous height and no longer shrink into unreadable output",
-    "Purchase and Purchase Bills are consolidated into one form and one record list without losing old records",
-    "CinchPOS bill tabs now always display open bills as Bill 1, Bill 2, Bill 3 even after older bills are deleted",
-    "Sales Report now downloads customised reports by date range, payment status, content level, and CSV or JSON format",
-    "Login remains active after the computer restarts until the user manually logs out or the session expires",
-    "Software Update now guides users through Download Update and Restart & Update instead of making reinstall feel like the normal path",
-    "Thermal receipts now print at native 58mm, 76mm, or 80mm width instead of shrinking into a tiny center column",
-    "Long shop bills use measured continuous receipt height so they stay readable instead of being fit-to-page compressed",
-    "POS item dumps are no longer printed as Notes on older or newly generated receipts",
-    "Print Settings include a shop-printer checklist for roll size, margins, and shrink-to-fit troubleshooting",
-    "App Info now clearly shows the desktop version and Software Update controls",
-    "Owners can recover previous local customers, invoices, and payment records into the new account workspace after a database backup",
-    "Save & Print now lets the billing API generate collision-safe invoice numbers",
-    "Login stays active between app restarts unless the user logs out",
-    "Employee roles include owner-controlled feature access for store managers, sales staff, and stock managers",
-    "Create Account and Login are simplified to business name, email or phone, and password or OTP",
-    "Online store publishing now syncs reliably to cinchpos.in",
-    "The Sell Online URL only opens after the website catalog has synced successfully",
-    "CinchPOS bill item rows use the corrected MRP, discount, SP, GST, and amount layout",
-    "Inventory and dashboard layouts stay usable on smaller store computers",
-    "Sales Report includes a downloadable report and corrected daily, weekly, monthly, and custom sales data",
-    "Invoice status can be updated from the invoice list",
-    "Owner-restricted invoice delete support is included",
-    "Sales trend hover details and stock-value revenue are included",
-    "Updated Mac DMG/PKG and Windows installer/portable packages"
+    "Direct desktop installer downloads available directly from the App Info section in Settings",
+    "Configured seamless Firebase Hosting release feed and Firebase Storage downloads for macOS and Windows",
+    "CinchPOS opens the billing workspace immediately without waiting for background services to complete startup",
+    "macOS fallback updates seamlessly replace and reopen the installed CinchPOS application",
+    "Published online stores use the live store catalog API directly for fast public loading",
+    "Added a clear owner and stock-manager Delete Product action in Inventory with an audit record",
+    "Added lightweight page-transition and click feedback effects across billing",
+    "Sales Report supports customized date-range exports in CSV, JSON, and GSTR-1 Excel formats",
+    "Billing automatically updates stock counts immediately upon bill completion",
+    "Products can be saved without a barcode when item name, MRP, and selling price are entered",
+    "Thermal receipts print with driver-safe continuous heights across 58mm, 76mm, and 80mm printers",
+    "Consolidated Purchase and Purchase Bills management into a single workflow",
+    "Updated Mac Apple Silicon DMG and Windows Setup 1.0.18 packages"
   ]
 };
 
@@ -753,7 +735,7 @@ function Hero({ mode = "home", recommendedDownload, navigateToPage, openAdvisor 
           <span className="chip">Free desktop billing app</span>
           <span className="chip">Optional paid add-ons</span>
           <span className="chip">Print-ready build</span>
-          <span className="chip">CinchPOS 1.0.10</span>
+          <span className="chip">CinchPOS 1.0.18</span>
         </div>
         <h1 className="max-w-4xl font-display text-5xl font-bold leading-[0.92] tracking-[-0.08em] sm:text-7xl lg:text-8xl">
           {headline}
