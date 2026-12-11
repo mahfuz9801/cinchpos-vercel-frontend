@@ -3,8 +3,8 @@ import React, { useEffect, useMemo, useState } from "react";
 
 const hostedDownloadLinks = {
   windows:
-    "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS-Setup.exe?v=1.0.13",
-  mac: "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS.dmg?v=1.0.13"
+    "https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS%20Setup%201.0.18.exe?alt=media&token=2ff13db9-f8af-4667-a2dd-3fd6c00e1904",
+  mac: "https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS-1.0.18-arm64.dmg?alt=media&token=729cf911-bc04-4ce7-a8da-ebf87c0a17e2"
 };
 
 const downloadLinks = {

@@ -4,21 +4,19 @@
   "updatedAt": "2026-12-05T14:52:19.673Z",
   "downloadLinks": {
     "windows": {
-      "fileName": "CinchPOS-Setup.exe",
-      "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS-Setup.exe",
+      "fileName": "CinchPOS Setup 1.0.18.exe",
+      "url": "https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS%20Setup%201.0.18.exe?alt=media&token=2ff13db9-f8af-4667-a2dd-3fd6c00e1904",
       "sourceFile": "CinchPOS Setup 1.0.18.exe"
     },
     "mac": {
-      "fileName": "CinchPOS-mac.zip",
-      "url": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/downloads/CinchPOS-mac.zip",
-      "sourceFile": "CinchPOS-1.0.18-arm64-mac.zip",
-      "size": 173040668,
-      "sha512": "9q63ckcGtDQH4lpJ6F4IZEfNkYTTckORtvhVbJUirdUL9/30+/jW2ktLTOk44DZgsU6ZKS0InOilxRBmb49uLg=="
+      "fileName": "CinchPOS-1.0.18-arm64.dmg",
+      "url": "https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS-1.0.18-arm64.dmg?alt=media&token=729cf911-bc04-4ce7-a8da-ebf87c0a17e2",
+      "sourceFile": "CinchPOS-1.0.18-arm64.dmg"
     }
   },
   "updateFeed": {
-    "windows": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/latest.yml",
-    "mac": "https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/latest-mac.yml"
+    "windows": "https://cinchpos-web.web.app/updates/latest.yml",
+    "mac": "https://cinchpos-web.web.app/updates/latest-mac.yml"
   },
   "notes": [
     "CinchPOS opens the billing workspace without waiting for the local service to finish starting.",

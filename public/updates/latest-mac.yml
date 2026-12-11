@@ -1,8 +1,8 @@
 version: 1.0.18
 files:
-  - url: CinchPOS-1.0.18-arm64-mac.zip
-    sha512: 9q63ckcGtDQH4lpJ6F4IZEfNkYTTckORtvhVbJUirdUL9/30+/jW2ktLTOk44DZgsU6ZKS0InOilxRBmb49uLg==
-    size: 173040668
-path: CinchPOS-1.0.18-arm64-mac.zip
-sha512: 9q63ckcGtDQH4lpJ6F4IZEfNkYTTckORtvhVbJUirdUL9/30+/jW2ktLTOk44DZgsU6ZKS0InOilxRBmb49uLg==
+  - url: https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS-1.0.18-arm64.dmg?alt=media&token=729cf911-bc04-4ce7-a8da-ebf87c0a17e2
+    sha512: uJ/zuV2VX6A71VrZ8nUjjVGvpKXT4Jy7wLRk5nSlk5H5LCG0elAmr8Yn+GDht/mXytz68RZhootwwG0OKs6gYQ==
+    size: 161047346
+path: https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS-1.0.18-arm64.dmg?alt=media&token=729cf911-bc04-4ce7-a8da-ebf87c0a17e2
+sha512: uJ/zuV2VX6A71VrZ8nUjjVGvpKXT4Jy7wLRk5nSlk5H5LCG0elAmr8Yn+GDht/mXytz68RZhootwwG0OKs6gYQ==
 releaseDate: '2026-12-05T14:52:19.673Z'

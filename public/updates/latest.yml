@@ -1,8 +1,8 @@
 version: 1.0.18
 files:
-  - url: https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/CinchPOS-Setup-1.0.18.exe
+  - url: https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS%20Setup%201.0.18.exe?alt=media&token=2ff13db9-f8af-4667-a2dd-3fd6c00e1904
     sha512: +Hwd++rryDfqSXY819X0RrXl8lCA+a8KebBtLQeRE7KWwcfeeSBAkY9QPXkmdKK9iv+KrufoBqqgEbfTG4TE2w==
     size: 149640848
-path: https://7aakdg0aolddhlmb.public.blob.vercel-storage.com/updates/CinchPOS-Setup-1.0.18.exe
+path: https://firebasestorage.googleapis.com/v0/b/cinchpos-web.firebasestorage.app/o/downloads%2FCinchPOS%20Setup%201.0.18.exe?alt=media&token=2ff13db9-f8af-4667-a2dd-3fd6c00e1904
 sha512: +Hwd++rryDfqSXY819X0RrXl8lCA+a8KebBtLQeRE7KWwcfeeSBAkY9QPXkmdKK9iv+KrufoBqqgEbfTG4TE2w==
 releaseDate: '2026-12-05T14:52:19.673Z'
