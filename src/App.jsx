@@ -1,3 +1,4 @@
+import deploymentConfig from "../public/deployment.json";
 import React, { useEffect, useMemo, useState } from "react";
 
 const hostedDownloadLinks = {
@@ -7,8 +8,8 @@ const hostedDownloadLinks = {
 };
 
 const downloadLinks = {
-  windows: import.meta.env.VITE_WINDOWS_DOWNLOAD_URL || hostedDownloadLinks.windows,
-  mac: import.meta.env.VITE_MAC_DOWNLOAD_URL || hostedDownloadLinks.mac
+  windows: deploymentConfig.downloadLinks.windows.url,
+  mac: deploymentConfig.downloadLinks.mac.url
 };
 
 const publicApiBaseUrl = (import.meta.env.VITE_CINCHPOS_PUBLIC_API_URL || "").replace(/\/+$/, "");
@@ -780,15 +781,15 @@ function Hero({ mode = "home", recommendedDownload, navigateToPage, openAdvisor 
         </div>
       </div>
 
-      <div className="glass-card relative overflow-x-auto overflow-y-hidden rounded-[2rem] bg-cinch-soft p-5 shadow-soft dark:bg-cinch-panel/90 sm:p-6">
-        <div className="min-w-[620px] rounded-[1.5rem] border border-cinch-line bg-cinch-black p-4 text-cinch-soft shadow-[inset_0_1px_0_rgba(230,244,234,0.06)] sm:min-w-0">
+      <div className="glass-card relative overflow-x-auto overflow-y-hidden rounded-[2rem] p-5 shadow-soft dark:bg-cinch-panel/90 sm:p-6">
+        <div className="min-w-[620px] rounded-[1.5rem] border border-cinch-muted/20 bg-white p-4 text-cinch-black shadow-sm dark:border-cinch-line dark:bg-cinch-black dark:text-cinch-soft dark:shadow-[inset_0_1px_0_rgba(230,244,234,0.06)] sm:min-w-0">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full bg-cinch-danger" />
               <span className="h-3 w-3 rounded-full bg-cinch-warning" />
               <span className="h-3 w-3 rounded-full bg-cinch-success" />
             </div>
-            <span className="ml-auto rounded-full border border-cinch-mint/50 bg-cinch-line/70 px-3 py-1 text-xs font-black text-cinch-mint">
+            <span className="ml-auto rounded-full border border-cinch-emerald/30 bg-cinch-mint/15 px-3 py-1 text-xs font-black text-cinch-forest dark:border-cinch-mint/50 dark:bg-cinch-line/70 dark:text-cinch-mint">
               CinchPOS Workspace
             </span>
             <span className="rounded-full bg-cinch-mint px-3 py-1 text-xs font-black text-cinch-black shadow-glowStrong">
@@ -803,25 +804,25 @@ function Hero({ mode = "home", recommendedDownload, navigateToPage, openAdvisor 
                   className={`rounded-2xl border px-3 py-2 text-sm font-black ${
                     index === 1
                       ? "border-cinch-mint bg-cinch-mint text-cinch-black shadow-glow"
-                      : "border-cinch-line bg-cinch-panel/90 text-cinch-mint"
+                      : "border-cinch-muted/15 bg-cinch-soft/70 text-cinch-forest dark:border-cinch-line dark:bg-cinch-panel/90 dark:text-cinch-mint"
                   }`}
                 >
                   {item}
                 </div>
               ))}
             </div>
-            <div className="rounded-2xl border border-cinch-line bg-cinch-deep/50 p-4 shadow-[inset_0_1px_0_rgba(230,244,234,0.04)]">
+            <div className="rounded-2xl border border-cinch-muted/20 bg-cinch-soft/50 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-cinch-line dark:bg-cinch-deep/50 dark:shadow-[inset_0_1px_0_rgba(230,244,234,0.04)]">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-black uppercase text-cinch-mint">Revenue trend</p>
-                  <h3 className="font-display text-2xl font-bold tracking-[-0.05em] text-cinch-soft">Billing preview</h3>
+                  <p className="text-xs font-black uppercase text-cinch-forest dark:text-cinch-mint">Revenue trend</p>
+                  <h3 className="font-display text-2xl font-bold tracking-[-0.05em] text-cinch-black dark:text-cinch-soft">Billing preview</h3>
                 </div>
                 <span className="rounded-full bg-cinch-mint px-3 py-1 text-xs font-black text-cinch-black">Live</span>
               </div>
-              <svg viewBox="0 0 520 210" className="h-48 w-full text-cinch-mint drop-shadow-[0_28px_32px_rgba(74,222,128,0.22)]">
+              <svg viewBox="0 0 520 210" className="h-48 w-full text-cinch-emerald drop-shadow-[0_28px_32px_rgba(30,215,96,0.18)] dark:text-cinch-mint dark:drop-shadow-[0_28px_32px_rgba(74,222,128,0.22)]">
                 <defs>
                   <linearGradient id="lineFill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="currentColor" stopOpacity="0.38" />
+                    <stop offset="0%" stopColor="currentColor" stopOpacity="0.25" />
                     <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
                   </linearGradient>
                 </defs>
