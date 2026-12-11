@@ -881,6 +881,21 @@ function DownloadTab({ recommendedDownload }) {
             <a className="primary-button mt-6 w-full" href={item.url} download={item.file}>
               Download {item.file}
             </a>
+            {item.os === "macOS" && (
+              <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs font-medium leading-5 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+                <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                  <span>🛡️ First-Time macOS Open Guide</span>
+                </div>
+                <p className="mt-1">
+                  Because CinchPOS is downloaded directly from the web, macOS Gatekeeper may show <em>"Apple cannot check it for malicious software"</em> on first launch:
+                </p>
+                <ol className="mt-2 list-decimal space-y-1.5 pl-4 font-semibold">
+                  <li>Drag <strong>CinchPOS</strong> from the DMG into your <strong>Applications</strong> folder.</li>
+                  <li>Open <strong>System Settings → Privacy & Security</strong>, scroll down to <strong>Security</strong>, and click <strong>"Open Anyway"</strong>.</li>
+                  <li><em>Or run in Terminal:</em> <code className="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">xattr -cr /Applications/CinchPOS.app</code></li>
+                </ol>
+              </div>
+            )}
           </article>
         ))}
       </div>
