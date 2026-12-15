@@ -9,6 +9,13 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/api/:path*",
+        "destination": "https://cinchpos-vercel-frontend.vercel.app/api/:path*",
+        "type": 307
+      }
+    ],
     "rewrites": [
       {
         "source": "**",

@@ -203,7 +203,6 @@ function OwnerPortalPage() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastRefreshedAt, setLastRefreshedAt] = useState(() => Date.now());
   const [copiedDeviceId, setCopiedDeviceId] = useState("");
-  const [simulatingPing, setSimulatingPing] = useState(false);
 
   const FIRESTORE_API_KEY = "AIzaSyAr1rDnzw1X10-C2rjAqG-RX750bCASToA";
   const FIRESTORE_BASE = "https://firestore.googleapis.com/v1/projects/cinchpos-web/databases/(default)/documents";
@@ -341,33 +340,6 @@ function OwnerPortalPage() {
     setTimeout(() => setCopiedDeviceId(""), 2000);
   };
 
-  const sendTestPing = async () => {
-    setSimulatingPing(true);
-    try {
-      const testId = `cpd_demo_${Math.floor(Math.random() * 900 + 100)}`;
-      const nowIso = new Date().toISOString();
-      await fetch(`${FIRESTORE_BASE}/devices/${testId}?key=${FIRESTORE_API_KEY}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fields: {
-            deviceId: { stringValue: testId },
-            businessId: { stringValue: `store-${Math.floor(Math.random() * 50 + 1)}` },
-            businessName: { stringValue: `Test Counter #${Math.floor(Math.random() * 10 + 1)}` },
-            appVersion: { stringValue: "1.0.18" },
-            platform: { stringValue: navigator.platform?.includes("Mac") ? "macOS (Apple Silicon)" : "Windows 11 (x64)" },
-            activeView: { stringValue: "billing" },
-            status: { stringValue: "online" },
-            firstSeenAt: { timestampValue: nowIso },
-            lastSeenAt: { timestampValue: nowIso }
-          }
-        })
-      });
-      await loadDevices();
-    } catch {}
-    setSimulatingPing(false);
-  };
-
   const formatRelativeTime = (isoString) => {
     if (!isoString) return "Never";
     const diffMs = Math.max(0, now - new Date(isoString).getTime());
@@ -472,14 +444,6 @@ function OwnerPortalPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
               {loading ? "Syncing..." : "Refresh"}
-            </button>
-            <button
-              type="button"
-              onClick={sendTestPing}
-              disabled={simulatingPing}
-              className="hidden rounded-xl border border-cinch-mint/40 bg-cinch-mint/15 px-3 py-2 text-xs font-black text-cinch-forest transition hover:bg-cinch-mint/30 dark:text-cinch-mint sm:inline-flex"
-            >
-              {simulatingPing ? "Pinging..." : "+ Test Desktop Ping"}
             </button>
             <button
               type="button"
