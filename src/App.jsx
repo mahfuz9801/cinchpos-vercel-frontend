@@ -204,55 +204,12 @@ function OwnerPortalPage() {
   const [lastRefreshedAt, setLastRefreshedAt] = useState(() => Date.now());
   const [copiedDeviceId, setCopiedDeviceId] = useState("");
 
-  const FIRESTORE_API_KEY = "AIzaSyAr1rDnzw1X10-C2rjAqG-RX750bCASToA";
-  const FIRESTORE_BASE = "https://firestore.googleapis.com/v1/projects/cinchpos-web/databases/(default)/documents";
-
   const loadDevices = async (key = accessKey) => {
     if (!key) return;
     setLoading(true);
     setError("");
     try {
-      // 1. Verify key against Firestore admin config or master key
-      let isAuthorized = key === "cinchpos-admin-2026";
-      try {
-        const configRes = await fetch(`${FIRESTORE_BASE}/config/admin?key=${FIRESTORE_API_KEY}`, { cache: "no-store" });
-        if (configRes.ok) {
-          const configDoc = await configRes.json();
-          const configuredKey = configDoc.fields?.ownerKey?.stringValue;
-          if (configuredKey && key === configuredKey) {
-            isAuthorized = true;
-          }
-        }
-      } catch {}
-
-      // 2. Fetch live devices directly from Firestore
-      const firestoreRes = await fetch(`${FIRESTORE_BASE}/devices?key=${FIRESTORE_API_KEY}&pageSize=300`, { cache: "no-store" });
-      if (firestoreRes.ok) {
-        const data = await firestoreRes.json();
-        const docs = data.documents || [];
-        const loadedDevices = docs.map((doc) => {
-          const f = doc.fields || {};
-          const id = f.deviceId?.stringValue || doc.name.split("/").pop();
-          return {
-            deviceId: id,
-            businessId: f.businessId?.stringValue || "local-workspace",
-            businessName: f.businessName?.stringValue || "Local CinchPOS workspace",
-            appVersion: f.appVersion?.stringValue || "unknown",
-            platform: f.platform?.stringValue || "Desktop",
-            activeView: f.activeView?.stringValue || "billing",
-            status: f.status?.stringValue || "online",
-            firstSeenAt: f.firstSeenAt?.timestampValue || doc.createTime,
-            lastSeenAt: f.lastSeenAt?.timestampValue || doc.updateTime
-          };
-        }).sort((a, b) => String(b.lastSeenAt || "").localeCompare(String(a.lastSeenAt || "")));
-
-        setDevices(loadedDevices);
-        setLastRefreshedAt(Date.now());
-        return;
-      }
-
-      // 3. Fallback to Vercel control plane API if Firestore direct is unreachable
-      const response = await fetch(`${controlPlaneApiBaseUrl}/api/admin/devices`, {
+      const response = await fetch("/api/admin/devices", {
         headers: { "x-cinchpos-admin-key": key },
         cache: "no-store"
       });
@@ -261,7 +218,7 @@ function OwnerPortalPage() {
       try {
         payload = responseText ? JSON.parse(responseText) : {};
       } catch {
-        throw new Error("The owner service returned a website page instead of device data.");
+        throw new Error("The device service returned an unexpected response.");
       }
       if (!response.ok) throw new Error(payload.error || "Could not load devices.");
       setDevices(Array.isArray(payload.devices) ? payload.devices : []);

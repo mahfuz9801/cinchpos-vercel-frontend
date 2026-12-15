@@ -4,29 +4,19 @@
   },
   "hosting": {
     "public": "dist",
-    "headers": [
-      {
-        "source": "**",
-        "headers": [
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS, PUT, DELETE, PATCH" },
-          { "key": "Access-Control-Allow-Headers", "value": "*" }
-        ]
-      }
-    ],
     "ignore": [
       "firebase.json",
       "**/.*",
       "**/node_modules/**"
     ],
-    "redirects": [
-      {
-        "source": "/api/:path*",
-        "destination": "https://cinchpos-vercel-frontend.vercel.app/api/:path*",
-        "type": 307
-      }
-    ],
     "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "cinchpos-api",
+          "region": "us-central1"
+        }
+      },
       {
         "source": "**",
         "destination": "/index.html"

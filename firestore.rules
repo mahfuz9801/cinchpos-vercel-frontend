@@ -1,12 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Cloud Run has IAM / Admin access and bypasses rules.
+    // Client SDK / anonymous access rules:
     match /devices/{deviceId} {
-      allow read, write: if true;
+      allow read: if false; // Only server (Cloud Run) reads device list
+      allow create, update: if true; // Allow direct heartbeat backup
+      allow delete: if false;
     }
     match /config/{document} {
-      allow read: if true;
-      allow write: if false;
+      allow read, write: if false; // Secret admin config is strictly private to Cloud Run
+    }
+    match /online_stores/{slug} {
+      allow read: if true; // Public stores
+      allow write: if false; // Only Cloud Run writes
+    }
+    match /online_orders/{orderId} {
+      allow read, write: if false; // Only Cloud Run writes orders
     }
   }
 }
