@@ -1,6 +1,20 @@
 import { list, put } from "@vercel/blob";
 
 const DEVICE_PREFIX = "admin/devices";
+const OWNER_PORTAL_ORIGINS = new Set([
+  "https://www.cinchpos.in",
+  "https://cinchpos.in",
+  "https://cinchpos-vercel-frontend.vercel.app"
+]);
+
+export function allowOwnerPortal(request, response) {
+  const origin = String(request.headers.origin || "");
+  if (!OWNER_PORTAL_ORIGINS.has(origin)) return;
+  response.setHeader("Access-Control-Allow-Origin", origin);
+  response.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  response.setHeader("Access-Control-Allow-Headers", "X-CinchPOS-Admin-Key");
+  response.setHeader("Vary", "Origin");
+}
 
 export function sendJSON(response, statusCode, payload) {
   response.statusCode = statusCode;

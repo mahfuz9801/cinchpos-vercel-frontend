@@ -13,6 +13,10 @@ const downloadLinks = {
 };
 
 const publicApiBaseUrl = (import.meta.env.VITE_CINCHPOS_PUBLIC_API_URL || "").replace(/\/+$/, "");
+const controlPlaneApiBaseUrl = (
+  import.meta.env.VITE_CINCHPOS_CONTROL_PLANE_URL
+  || "https://cinchpos-vercel-frontend.vercel.app"
+).replace(/\/+$/, "");
 
 const navItems = [
   { id: "home", label: "Home", path: "/" },
@@ -200,8 +204,17 @@ function OwnerPortalPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/devices", { headers: { "x-cinchpos-admin-key": key }, cache: "no-store" });
-      const payload = await response.json();
+      const response = await fetch(`${controlPlaneApiBaseUrl}/api/admin/devices`, {
+        headers: { "x-cinchpos-admin-key": key },
+        cache: "no-store"
+      });
+      const responseText = await response.text();
+      let payload = {};
+      try {
+        payload = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error("The owner service returned a website page instead of device data. Check VITE_CINCHPOS_CONTROL_PLANE_URL.");
+      }
       if (!response.ok) throw new Error(payload.error || "Could not load devices.");
       setDevices(Array.isArray(payload.devices) ? payload.devices : []);
     } catch (requestError) {
