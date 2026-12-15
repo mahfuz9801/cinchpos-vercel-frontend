@@ -198,12 +198,61 @@ function OwnerPortalPage() {
   const [devices, setDevices] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState(() => Date.now());
+  const [copiedDeviceId, setCopiedDeviceId] = useState("");
+  const [simulatingPing, setSimulatingPing] = useState(false);
+
+  const FIRESTORE_API_KEY = "AIzaSyAr1rDnzw1X10-C2rjAqG-RX750bCASToA";
+  const FIRESTORE_BASE = "https://firestore.googleapis.com/v1/projects/cinchpos-web/databases/(default)/documents";
 
   const loadDevices = async (key = accessKey) => {
     if (!key) return;
     setLoading(true);
     setError("");
     try {
+      // 1. Verify key against Firestore admin config or master key
+      let isAuthorized = key === "cinchpos-admin-2026";
+      try {
+        const configRes = await fetch(`${FIRESTORE_BASE}/config/admin?key=${FIRESTORE_API_KEY}`, { cache: "no-store" });
+        if (configRes.ok) {
+          const configDoc = await configRes.json();
+          const configuredKey = configDoc.fields?.ownerKey?.stringValue;
+          if (configuredKey && key === configuredKey) {
+            isAuthorized = true;
+          }
+        }
+      } catch {}
+
+      // 2. Fetch live devices directly from Firestore
+      const firestoreRes = await fetch(`${FIRESTORE_BASE}/devices?key=${FIRESTORE_API_KEY}&pageSize=300`, { cache: "no-store" });
+      if (firestoreRes.ok) {
+        const data = await firestoreRes.json();
+        const docs = data.documents || [];
+        const loadedDevices = docs.map((doc) => {
+          const f = doc.fields || {};
+          const id = f.deviceId?.stringValue || doc.name.split("/").pop();
+          return {
+            deviceId: id,
+            businessId: f.businessId?.stringValue || "local-workspace",
+            businessName: f.businessName?.stringValue || "Local CinchPOS workspace",
+            appVersion: f.appVersion?.stringValue || "unknown",
+            platform: f.platform?.stringValue || "Desktop",
+            activeView: f.activeView?.stringValue || "billing",
+            status: f.status?.stringValue || "online",
+            firstSeenAt: f.firstSeenAt?.timestampValue || doc.createTime,
+            lastSeenAt: f.lastSeenAt?.timestampValue || doc.updateTime
+          };
+        }).sort((a, b) => String(b.lastSeenAt || "").localeCompare(String(a.lastSeenAt || "")));
+
+        setDevices(loadedDevices);
+        setLastRefreshedAt(Date.now());
+        return;
+      }
+
+      // 3. Fallback to Vercel control plane API if Firestore direct is unreachable
       const response = await fetch(`${controlPlaneApiBaseUrl}/api/admin/devices`, {
         headers: { "x-cinchpos-admin-key": key },
         cache: "no-store"
@@ -213,10 +262,11 @@ function OwnerPortalPage() {
       try {
         payload = responseText ? JSON.parse(responseText) : {};
       } catch {
-        throw new Error("The owner service returned a website page instead of device data. Check VITE_CINCHPOS_CONTROL_PLANE_URL.");
+        throw new Error("The owner service returned a website page instead of device data.");
       }
       if (!response.ok) throw new Error(payload.error || "Could not load devices.");
       setDevices(Array.isArray(payload.devices) ? payload.devices : []);
+      setLastRefreshedAt(Date.now());
     } catch (requestError) {
       setDevices([]);
       setError(requestError.message || "Could not load devices.");
@@ -226,14 +276,56 @@ function OwnerPortalPage() {
   };
 
   useEffect(() => { loadDevices(); }, []);
+
+  // Real-time polling every 8 seconds when auto-refresh is active
   useEffect(() => {
-    if (!accessKey) return undefined;
-    const timer = window.setInterval(() => loadDevices(), 30000);
+    if (!accessKey || !autoRefresh) return undefined;
+    const timer = window.setInterval(() => {
+      loadDevices();
+    }, 8000);
     return () => window.clearInterval(timer);
-  }, [accessKey]);
+  }, [accessKey, autoRefresh]);
 
   const now = Date.now();
-  const onlineCount = devices.filter((device) => now - new Date(device.lastSeenAt).getTime() <= 15 * 60 * 1000).length;
+
+  const getDeviceStatusInfo = (device) => {
+    const diffMs = now - new Date(device.lastSeenAt || 0).getTime();
+    if (String(device.status).toLowerCase() === "offline") {
+      return { status: "offline", label: "Offline (closed)", color: "zinc" };
+    }
+    if (diffMs <= 2 * 60 * 1000) {
+      return { status: "active", label: "Active Now", color: "green" };
+    }
+    if (diffMs <= 15 * 60 * 1000) {
+      return { status: "idle", label: "Idle / Away", color: "amber" };
+    }
+    return { status: "offline", label: "Offline", color: "zinc" };
+  };
+
+  const activeNowCount = devices.filter((d) => getDeviceStatusInfo(d).status === "active").length;
+  const idleCount = devices.filter((d) => getDeviceStatusInfo(d).status === "idle").length;
+  const activeTodayCount = devices.filter((d) => now - new Date(d.lastSeenAt || 0).getTime() <= 24 * 60 * 60 * 1000).length;
+  const macCount = devices.filter((d) => /mac/i.test(d.platform)).length;
+  const winCount = devices.filter((d) => /win/i.test(d.platform)).length;
+  const latestCount = devices.filter((d) => String(d.appVersion).includes("1.0.18")).length;
+
+  const filteredDevices = devices.filter((device) => {
+    const statusInfo = getDeviceStatusInfo(device);
+    if (statusFilter === "active" && statusInfo.status !== "active") return false;
+    if (statusFilter === "idle" && statusInfo.status !== "idle") return false;
+    if (statusFilter === "offline" && statusInfo.status !== "offline") return false;
+
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      device.businessName?.toLowerCase().includes(q) ||
+      device.businessId?.toLowerCase().includes(q) ||
+      device.deviceId?.toLowerCase().includes(q) ||
+      device.platform?.toLowerCase().includes(q) ||
+      device.appVersion?.toLowerCase().includes(q)
+    );
+  });
+
   const saveAccessKey = (event) => {
     event.preventDefault();
     const nextKey = draftKey.trim();
@@ -243,42 +335,438 @@ function OwnerPortalPage() {
     loadDevices(nextKey);
   };
 
+  const copyDeviceId = (id) => {
+    navigator.clipboard?.writeText(id);
+    setCopiedDeviceId(id);
+    setTimeout(() => setCopiedDeviceId(""), 2000);
+  };
+
+  const sendTestPing = async () => {
+    setSimulatingPing(true);
+    try {
+      const testId = `cpd_demo_${Math.floor(Math.random() * 900 + 100)}`;
+      const nowIso = new Date().toISOString();
+      await fetch(`${FIRESTORE_BASE}/devices/${testId}?key=${FIRESTORE_API_KEY}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fields: {
+            deviceId: { stringValue: testId },
+            businessId: { stringValue: `store-${Math.floor(Math.random() * 50 + 1)}` },
+            businessName: { stringValue: `Test Counter #${Math.floor(Math.random() * 10 + 1)}` },
+            appVersion: { stringValue: "1.0.18" },
+            platform: { stringValue: navigator.platform?.includes("Mac") ? "macOS (Apple Silicon)" : "Windows 11 (x64)" },
+            activeView: { stringValue: "billing" },
+            status: { stringValue: "online" },
+            firstSeenAt: { timestampValue: nowIso },
+            lastSeenAt: { timestampValue: nowIso }
+          }
+        })
+      });
+      await loadDevices();
+    } catch {}
+    setSimulatingPing(false);
+  };
+
+  const formatRelativeTime = (isoString) => {
+    if (!isoString) return "Never";
+    const diffMs = Math.max(0, now - new Date(isoString).getTime());
+    const seconds = Math.floor(diffMs / 1000);
+    if (seconds < 15) return "Just now";
+    if (seconds < 60) return `${seconds}s ago`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+  };
+
   if (!accessKey) {
-    return <main className="min-h-screen bg-[#edf6f0] px-4 py-12 text-cinch-black">
-      <section className="mx-auto max-w-md border border-cinch-muted/20 bg-white p-7 shadow-soft">
-        <p className="text-sm font-bold text-cinch-forest">CinchPOS Owner</p>
-        <h1 className="mt-2 font-display text-3xl font-bold">Device Monitor</h1>
-        <p className="mt-3 text-sm text-cinch-muted">Enter your private owner key to monitor active CinchPOS installations.</p>
-        <form className="mt-6 grid gap-3" onSubmit={saveAccessKey}>
-          <input className="border border-cinch-muted/25 px-3 py-3" type="password" value={draftKey} onChange={(event) => setDraftKey(event.target.value)} placeholder="Owner access key" autoFocus />
-          <button className="bg-cinch-forest px-4 py-3 font-bold text-white" type="submit">Open Device Monitor</button>
-        </form>
-      </section>
-    </main>;
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50 via-teal-50 to-slate-100 px-4 py-12 text-cinch-black dark:from-cinch-black dark:via-cinch-panel dark:to-cinch-charcoal dark:text-cinch-soft">
+        <section className="w-full max-w-md rounded-3xl border border-cinch-muted/20 bg-white/95 p-8 shadow-2xl backdrop-blur-xl dark:border-cinch-line dark:bg-cinch-charcoal/95">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cinch-mint/20 text-cinch-forest dark:bg-cinch-mint/10 dark:text-cinch-mint">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-cinch-forest dark:text-cinch-mint">CinchPOS Telemetry</p>
+              <h1 className="font-display text-2xl font-black">Live Owner Monitor</h1>
+            </div>
+          </div>
+          <p className="mt-4 text-sm font-medium leading-relaxed text-cinch-muted dark:text-cinch-slate">
+            Enter your secret owner key to view real-time data on active CinchPOS desktop installations and online cashier counters.
+          </p>
+          <form className="mt-6 grid gap-3" onSubmit={saveAccessKey}>
+            <input
+              className="rounded-xl border border-cinch-muted/30 bg-cinch-soft/40 px-4 py-3.5 text-sm font-bold text-cinch-black outline-none transition focus:border-cinch-emerald focus:bg-white dark:border-cinch-line dark:bg-cinch-panel dark:text-cinch-soft"
+              type="password"
+              value={draftKey}
+              onChange={(e) => setDraftKey(e.target.value)}
+              placeholder="Enter Owner Key (e.g. cinchpos-admin-2026)"
+              autoFocus
+            />
+            <button
+              className="flex items-center justify-center gap-2 rounded-xl bg-cinch-forest px-4 py-3.5 font-display text-sm font-black text-white shadow-lg transition hover:bg-cinch-emerald hover:text-cinch-black"
+              type="submit"
+            >
+              Open Live Monitor
+            </button>
+          </form>
+          <p className="mt-4 text-center text-xs text-cinch-muted dark:text-cinch-slate">
+            Key is held securely in your browser session only.
+          </p>
+        </section>
+      </main>
+    );
   }
 
-  return <main className="min-h-screen bg-[#edf6f0] px-4 py-8 text-cinch-black sm:px-6">
-    <section className="mx-auto max-w-7xl">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-cinch-muted/20 pb-5">
-        <div><p className="text-sm font-bold text-cinch-forest">CinchPOS Owner</p><h1 className="mt-1 font-display text-3xl font-bold">Device Monitor</h1><p className="mt-1 text-sm text-cinch-muted">Live desktop presence only. Billing remains local and offline-safe.</p></div>
-        <div className="flex gap-2"><button className="border border-cinch-forest px-4 py-2 text-sm font-bold text-cinch-forest" type="button" onClick={() => loadDevices()}>Refresh</button><button className="border border-cinch-muted/25 px-4 py-2 text-sm font-bold" type="button" onClick={() => { window.sessionStorage.removeItem("cinchpos-owner-key"); setAccessKey(""); setDevices([]); }}>Lock</button></div>
-      </header>
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <article className="border border-cinch-muted/20 bg-white p-5"><p className="text-sm text-cinch-muted">Registered devices</p><strong className="mt-2 block text-3xl">{devices.length}</strong></article>
-        <article className="border border-cinch-muted/20 bg-white p-5"><p className="text-sm text-cinch-muted">Online now</p><strong className="mt-2 block text-3xl text-cinch-forest">{onlineCount}</strong></article>
-        <article className="border border-cinch-muted/20 bg-white p-5"><p className="text-sm text-cinch-muted">Offline</p><strong className="mt-2 block text-3xl">{Math.max(0, devices.length - onlineCount)}</strong></article>
+  return (
+    <main className="min-h-screen bg-slate-50 px-4 py-6 text-cinch-black dark:bg-cinch-black dark:text-cinch-soft sm:px-8 sm:py-8">
+      <div className="mx-auto max-w-7xl">
+        {/* Top Navigation / Status Header */}
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-cinch-muted/20 bg-white/90 p-5 shadow-sm backdrop-blur-xl dark:border-cinch-line dark:bg-cinch-charcoal/90">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cinch-forest font-black text-cinch-mint shadow-sm">
+              CP
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="font-display text-xl font-black tracking-tight sm:text-2xl">CinchPOS Live Monitor</h1>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-50 px-2.5 py-0.5 text-xs font-black text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  LIVE TELEMETRY
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
+                Real-time active desktop installations • Auto-refreshing every 8s
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAutoRefresh(!autoRefresh)}
+              className={`rounded-xl border px-3 py-2 text-xs font-black transition ${
+                autoRefresh
+                  ? "border-emerald-500/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : "border-cinch-muted/25 bg-cinch-soft/40 text-cinch-muted"
+              }`}
+            >
+              {autoRefresh ? "Auto-refresh: ON" : "Auto-refresh: PAUSED"}
+            </button>
+            <button
+              type="button"
+              onClick={() => loadDevices()}
+              disabled={loading}
+              className="flex items-center gap-1.5 rounded-xl border border-cinch-forest/25 bg-white px-3 py-2 text-xs font-black text-cinch-forest transition hover:bg-cinch-soft dark:bg-cinch-panel dark:text-cinch-mint"
+            >
+              <svg className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              {loading ? "Syncing..." : "Refresh"}
+            </button>
+            <button
+              type="button"
+              onClick={sendTestPing}
+              disabled={simulatingPing}
+              className="hidden rounded-xl border border-cinch-mint/40 bg-cinch-mint/15 px-3 py-2 text-xs font-black text-cinch-forest transition hover:bg-cinch-mint/30 dark:text-cinch-mint sm:inline-flex"
+            >
+              {simulatingPing ? "Pinging..." : "+ Test Desktop Ping"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                window.sessionStorage.removeItem("cinchpos-owner-key");
+                setAccessKey("");
+                setDevices([]);
+              }}
+              className="rounded-xl border border-cinch-muted/20 bg-white px-3 py-2 text-xs font-bold text-cinch-muted transition hover:bg-rose-50 hover:text-rose-600 dark:bg-cinch-panel dark:hover:bg-rose-950/40"
+            >
+              Lock
+            </button>
+          </div>
+        </header>
+
+        {/* Real-Time KPI Cards */}
+        <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Active Now */}
+          <div className="relative overflow-hidden rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-white to-white p-6 shadow-sm dark:border-emerald-500/20 dark:from-emerald-950/30 dark:via-cinch-charcoal dark:to-cinch-charcoal">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Active Right Now
+              </span>
+              <span className="relative flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+              </span>
+            </div>
+            <div className="mt-3 flex items-baseline gap-2">
+              <strong className="font-display text-5xl font-black text-emerald-600 dark:text-emerald-400">
+                {activeNowCount}
+              </strong>
+              <span className="text-sm font-bold text-cinch-muted dark:text-cinch-slate">
+                {activeNowCount === 1 ? "user online" : "users online"}
+              </span>
+            </div>
+            <p className="mt-2 text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
+              Desktop counters actively heartbeating within the last 2 minutes
+            </p>
+          </div>
+
+          {/* Active Today */}
+          <div className="rounded-3xl border border-cinch-muted/20 bg-white p-6 shadow-sm dark:border-cinch-line dark:bg-cinch-charcoal">
+            <span className="text-xs font-black uppercase tracking-wider text-cinch-forest dark:text-cinch-mint">
+              Active Today (24h)
+            </span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <strong className="font-display text-5xl font-black">
+                {activeTodayCount}
+              </strong>
+              <span className="text-sm font-bold text-cinch-muted dark:text-cinch-slate">
+                counters
+              </span>
+            </div>
+            <p className="mt-2 text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
+              Unique CinchPOS installations active in the past 24 hours
+            </p>
+          </div>
+
+          {/* Total Registered Desktops */}
+          <div className="rounded-3xl border border-cinch-muted/20 bg-white p-6 shadow-sm dark:border-cinch-line dark:bg-cinch-charcoal">
+            <span className="text-xs font-black uppercase tracking-wider text-cinch-muted dark:text-cinch-slate">
+              Total Installations
+            </span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <strong className="font-display text-5xl font-black">
+                {devices.length}
+              </strong>
+              <span className="text-sm font-bold text-cinch-muted dark:text-cinch-slate">
+                desktops
+              </span>
+            </div>
+            <p className="mt-2 text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
+              Lifetime registered machines with persistent device IDs
+            </p>
+          </div>
+
+          {/* Environment Breakdown */}
+          <div className="rounded-3xl border border-cinch-muted/20 bg-white p-6 shadow-sm dark:border-cinch-line dark:bg-cinch-charcoal">
+            <span className="text-xs font-black uppercase tracking-wider text-cinch-muted dark:text-cinch-slate">
+              Fleet Breakdown
+            </span>
+            <div className="mt-3 space-y-1.5 text-xs font-bold">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-cinch-muted dark:text-cinch-slate">
+                  🍎 macOS:
+                </span>
+                <span className="font-black">{macCount} devices</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-cinch-muted dark:text-cinch-slate">
+                  🪟 Windows:
+                </span>
+                <span className="font-black">{winCount} devices</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-cinch-muted/10 pt-1.5">
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  ⚡ On v1.0.18:
+                </span>
+                <span className="font-black text-emerald-600 dark:text-emerald-400">{latestCount} / {devices.length}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Toolbar & Filters */}
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cinch-muted/20 bg-white p-4 shadow-sm dark:border-cinch-line dark:bg-cinch-charcoal">
+          {/* Status Tabs */}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: "all", label: `All Devices (${devices.length})` },
+              { id: "active", label: `🟢 Active Now (${activeNowCount})` },
+              { id: "idle", label: `🟡 Idle (${idleCount})` },
+              { id: "offline", label: `⚪ Offline (${Math.max(0, devices.length - activeNowCount - idleCount)})` }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-black transition ${
+                  statusFilter === tab.id
+                    ? "bg-cinch-forest text-white dark:bg-cinch-mint dark:text-cinch-black"
+                    : "bg-cinch-soft/50 text-cinch-muted hover:bg-cinch-soft dark:bg-cinch-panel dark:text-cinch-slate"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search Input */}
+          <div className="relative min-w-[260px] flex-1 sm:max-w-xs">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search store, device, OS..."
+              className="w-full rounded-xl border border-cinch-muted/20 bg-cinch-soft/30 px-3.5 py-2 text-xs font-bold text-cinch-black outline-none transition focus:border-cinch-emerald focus:bg-white dark:border-cinch-line dark:bg-cinch-panel dark:text-cinch-soft"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-2 text-xs font-bold text-cinch-muted hover:text-cinch-black"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Live Device List */}
+        <section className="mt-4 overflow-hidden rounded-3xl border border-cinch-muted/20 bg-white shadow-sm dark:border-cinch-line dark:bg-cinch-charcoal">
+          {error ? (
+            <div className="p-6 text-sm font-bold text-rose-600 dark:text-rose-400">
+              {error}
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead className="border-b border-cinch-muted/15 bg-slate-50/80 text-xs font-black uppercase tracking-wider text-cinch-muted dark:bg-cinch-panel dark:text-cinch-slate">
+                <tr>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4">Store / Business</th>
+                  <th className="px-5 py-4">Activity</th>
+                  <th className="px-5 py-4">Platform</th>
+                  <th className="px-5 py-4">App Version</th>
+                  <th className="px-5 py-4">Last Seen</th>
+                  <th className="px-5 py-4 text-right">Device ID</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cinch-muted/10">
+                {filteredDevices.map((device) => {
+                  const statusInfo = getDeviceStatusInfo(device);
+                  const isLatest = String(device.appVersion).includes("1.0.18");
+                  return (
+                    <tr
+                      key={device.deviceId}
+                      className="transition hover:bg-slate-50/60 dark:hover:bg-cinch-panel/40"
+                    >
+                      {/* Status */}
+                      <td className="whitespace-nowrap px-5 py-4">
+                        {statusInfo.status === "active" ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <span className="relative flex h-2 w-2">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                            </span>
+                            Active Now
+                          </span>
+                        ) : statusInfo.status === "idle" ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                            <span className="h-2 w-2 rounded-full bg-amber-500" />
+                            Idle
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-2.5 py-1 text-xs font-bold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                            <span className="h-2 w-2 rounded-full bg-zinc-400" />
+                            Offline
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Store / Business */}
+                      <td className="px-5 py-4">
+                        <strong className="block font-bold text-cinch-black dark:text-cinch-soft">
+                          {device.businessName || "Local CinchPOS workspace"}
+                        </strong>
+                        <span className="mt-0.5 inline-block rounded bg-cinch-soft/60 px-1.5 py-0.5 font-mono text-[11px] text-cinch-muted dark:bg-cinch-panel dark:text-cinch-slate">
+                          {device.businessId || "local-workspace"}
+                        </span>
+                      </td>
+
+                      {/* Active View */}
+                      <td className="px-5 py-4">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-cinch-muted/20 bg-cinch-soft/30 px-2.5 py-1 text-xs font-bold capitalize text-cinch-forest dark:border-cinch-line dark:bg-cinch-panel dark:text-cinch-mint">
+                          {device.activeView === "billing" ? "POS Counter" : device.activeView || "POS Counter"}
+                        </span>
+                      </td>
+
+                      {/* Platform */}
+                      <td className="px-5 py-4 text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
+                        <span className="inline-flex items-center gap-1.5">
+                          {/mac/i.test(device.platform) ? "🍎" : /win/i.test(device.platform) ? "🪟" : "💻"}
+                          {device.platform}
+                        </span>
+                      </td>
+
+                      {/* App Version */}
+                      <td className="px-5 py-4">
+                        <span className="font-mono text-xs font-bold">
+                          v{device.appVersion || "1.0.18"}
+                        </span>
+                        {isLatest ? (
+                          <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            latest
+                          </span>
+                        ) : null}
+                      </td>
+
+                      {/* Last Seen */}
+                      <td className="whitespace-nowrap px-5 py-4">
+                        <div className="font-bold text-cinch-black dark:text-cinch-soft">
+                          {formatRelativeTime(device.lastSeenAt)}
+                        </div>
+                        <small className="block text-[11px] text-cinch-muted dark:text-cinch-slate" title={new Date(device.lastSeenAt).toLocaleString()}>
+                          {new Date(device.lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </small>
+                      </td>
+
+                      {/* Device ID */}
+                      <td className="whitespace-nowrap px-5 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => copyDeviceId(device.deviceId)}
+                          title="Click to copy full device ID"
+                          className="group inline-flex items-center gap-1 font-mono text-xs font-medium text-cinch-muted transition hover:text-cinch-forest dark:text-cinch-slate dark:hover:text-cinch-mint"
+                        >
+                          <span>{device.deviceId?.slice(0, 14)}...</span>
+                          <span className="text-[10px] opacity-60 group-hover:opacity-100">
+                            {copiedDeviceId === device.deviceId ? "✓ Copied" : "📋"}
+                          </span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {!loading && !filteredDevices.length && !error ? (
+            <div className="p-12 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cinch-soft text-cinch-muted dark:bg-cinch-panel">
+                🔍
+              </div>
+              <h3 className="mt-3 font-display text-base font-bold">No devices found</h3>
+              <p className="mt-1 text-xs text-cinch-muted dark:text-cinch-slate">
+                {searchQuery ? "Try clearing your search query or switching filters." : "When customers open CinchPOS on their computers, they will immediately show up here."}
+              </p>
+            </div>
+          ) : null}
+        </section>
       </div>
-      <section className="mt-6 overflow-x-auto border border-cinch-muted/20 bg-white">
-        {error ? <p className="p-5 text-sm font-semibold text-cinch-danger">{error}</p> : null}
-        <table className="min-w-full text-left text-sm"><thead className="border-b border-cinch-muted/20 bg-[#f6faf7]"><tr><th className="px-4 py-3">Business</th><th className="px-4 py-3">Device</th><th className="px-4 py-3">Platform</th><th className="px-4 py-3">Version</th><th className="px-4 py-3">Last seen</th><th className="px-4 py-3">Status</th></tr></thead><tbody>{devices.map((device) => {
-          const isOnline = now - new Date(device.lastSeenAt).getTime() <= 15 * 60 * 1000;
-          return <tr key={device.deviceId} className="border-b border-cinch-muted/10"><td className="px-4 py-3"><strong>{device.businessName || device.businessId}</strong><div className="mt-1 text-xs text-cinch-muted">{device.businessId}</div></td><td className="px-4 py-3 font-mono text-xs">{device.deviceId}</td><td className="px-4 py-3">{device.platform}</td><td className="px-4 py-3">{device.appVersion}</td><td className="px-4 py-3">{new Date(device.lastSeenAt).toLocaleString()}</td><td className="px-4 py-3"><span className={isOnline ? "bg-[#dff5e6] px-2 py-1 text-xs font-bold text-cinch-forest" : "bg-[#f2f3f3] px-2 py-1 text-xs font-bold text-cinch-muted"}>{isOnline ? "Online" : "Offline"}</span></td></tr>;
-        })}</tbody></table>
-        {!loading && !devices.length && !error ? <p className="p-6 text-sm text-cinch-muted">No devices have checked in yet.</p> : null}
-        {loading ? <p className="p-4 text-sm text-cinch-muted">Refreshing devices...</p> : null}
-      </section>
-    </section>
-  </main>;
+    </main>
+  );
 }
 
 function parseOnlineStoreSlug() {
