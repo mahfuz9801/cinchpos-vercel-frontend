@@ -281,6 +281,29 @@ app.all("/api/online-store/sync", async (req, res) => {
       console.warn("Could not batch write products subcollection:", batchErr.message);
     }
 
+    // Also update any alias documents with the same public_code or store ID so previous slugs (e.g. store-name-cp000001) always serve latest products
+    if (cleanedStore.public_code) {
+      try {
+        const aliasDocs = await firestore
+          .collection("online_stores")
+          .where("store.public_code", "==", cleanedStore.public_code)
+          .get();
+        for (const aliasDoc of aliasDocs.docs) {
+          if (aliasDoc.id !== slug) {
+            await aliasDoc.ref.set(record);
+            const aliasBatch = firestore.batch();
+            for (const prod of cleanedProducts) {
+              const pRef = aliasDoc.ref.collection("products").doc(safeSlug(prod.product_key));
+              aliasBatch.set(pRef, prod);
+            }
+            await aliasBatch.commit();
+          }
+        }
+      } catch (aliasErr) {
+        console.warn("Could not update aliases:", aliasErr.message);
+      }
+    }
+
     return res.json({
       status: "synced",
       store: cleanedStore,
