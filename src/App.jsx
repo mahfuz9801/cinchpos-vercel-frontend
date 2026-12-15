@@ -292,10 +292,11 @@ function OwnerPortalPage() {
     if (String(device.status).toLowerCase() === "offline") {
       return { status: "offline", label: "Offline (closed)", color: "zinc" };
     }
-    if (diffMs <= 2 * 60 * 1000) {
+    // Accommodate 10-minute heartbeat interval from installed desktop builds
+    if (diffMs <= 12 * 60 * 1000) {
       return { status: "active", label: "Active Now", color: "green" };
     }
-    if (diffMs <= 15 * 60 * 1000) {
+    if (diffMs <= 30 * 60 * 1000) {
       return { status: "idle", label: "Idle / Away", color: "amber" };
     }
     return { status: "offline", label: "Offline", color: "zinc" };

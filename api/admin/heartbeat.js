@@ -7,7 +7,7 @@ function allowDesktopHeartbeat(request, response) {
   const allowed = origin === "cinchpos://app" || /^https?:\/\/(?:[a-z0-9-]+\.)*(?:cinchpos\.in|vercel\.app)(?::\d+)?$/i.test(origin) || /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
   if (allowed) {
     response.setHeader("Access-Control-Allow-Origin", origin);
-    response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     response.setHeader("Access-Control-Allow-Headers", "Content-Type");
     response.setHeader("Vary", "Origin");
   }
@@ -20,14 +20,24 @@ export default async function handler(request, response) {
     response.end();
     return;
   }
-  if (request.method !== "POST") {
-    response.setHeader("Allow", "POST, OPTIONS");
+  
+  let payload = {};
+  if (request.method === "POST") {
+    try {
+      payload = await readRequestJSON(request);
+    } catch {
+      payload = {};
+    }
+  } else if (request.method === "GET") {
+    payload = request.query || {};
+  } else {
+    response.setHeader("Allow", "GET, POST, OPTIONS");
     return sendJSON(response, 405, { error: "Method not allowed." });
   }
+
   try {
-    const payload = await readRequestJSON(request);
-    const deviceId = safeId(payload.deviceId);
-    const businessId = safeId(payload.businessId || "local-workspace");
+    const deviceId = safeId(payload.deviceId || request.query?.deviceId);
+    const businessId = safeId(payload.businessId || request.query?.businessId || "local-workspace");
     if (!deviceId) {
       return sendJSON(response, 400, { error: "deviceId is required." });
     }
@@ -36,11 +46,11 @@ export default async function handler(request, response) {
     const record = {
       deviceId,
       businessId,
-      businessName: String(payload.businessName || "").trim().slice(0, 160) || "Local CinchPOS workspace",
-      appVersion: String(payload.appVersion || "unknown").trim().slice(0, 48),
-      platform: String(payload.platform || "unknown").trim().slice(0, 80),
-      activeView: String(payload.activeView || "billing").trim().slice(0, 48),
-      status: String(payload.status || "online").toLowerCase() === "offline" ? "offline" : "online",
+      businessName: String(payload.businessName || request.query?.businessName || "").trim().slice(0, 160) || "Local CinchPOS workspace",
+      appVersion: String(payload.appVersion || request.query?.appVersion || "unknown").trim().slice(0, 48),
+      platform: String(payload.platform || request.query?.platform || "unknown").trim().slice(0, 80),
+      activeView: String(payload.activeView || request.query?.activeView || "billing").trim().slice(0, 48),
+      status: String(payload.status || request.query?.status || "online").toLowerCase() === "offline" ? "offline" : "online",
       firstSeenAt: existing?.firstSeenAt || now,
       lastSeenAt: now
     };
