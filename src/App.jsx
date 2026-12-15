@@ -1818,12 +1818,17 @@ function OnlineStorePage({ storeSlug }) {
                 const sale = Math.max(0, Number(product.mrp || 0) - Number(product.online_price || 0));
                 return (
                   <article key={key} className="overflow-hidden border border-cinch-muted/20 bg-white shadow-sm">
-                    <div className="relative aspect-[4/3] bg-cinch-soft">
+                    <div className="relative aspect-[4/3] bg-cinch-soft flex items-center justify-center overflow-hidden">
                       <img
-                        src={product.image_url || "/assets/logo-cinchpos-mark.png"}
+                        src={product.image_url || product.imageUrl || "/assets/logo-cinchpos-mark.png"}
                         alt={product.name}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain p-2 transition-transform duration-200 hover:scale-105"
                         loading="lazy"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== window.location.origin + "/assets/logo-cinchpos-mark.png") {
+                            e.currentTarget.src = "/assets/logo-cinchpos-mark.png";
+                          }
+                        }}
                       />
                       <span className={`absolute right-3 top-3 rounded-lg px-2 py-1 text-xs font-extrabold ${stock ? "bg-cinch-mint text-cinch-black" : "bg-cinch-danger text-white"}`}>
                         {stock ? `${stock} in stock` : "Out of stock"}

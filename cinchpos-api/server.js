@@ -255,7 +255,31 @@ app.all("/api/online-store/sync", async (req, res) => {
       updated_at: new Date().toISOString()
     };
 
-    await docRef.set(record);
+    try {
+      await docRef.set(record);
+    } catch (setErr) {
+      // Fallback if full payload exceeds single doc size: save stripped references in main doc
+      const lightweight = cleanedProducts.map((p) => ({
+        ...p,
+        image_url: p.image_url.startsWith("data:") ? "" : p.image_url
+      }));
+      await docRef.set({
+        ...record,
+        products: lightweight
+      });
+    }
+
+    // Save individual products into subcollection so each gets full 1MB storage quota
+    try {
+      const batch = firestore.batch();
+      for (const prod of cleanedProducts) {
+        const prodRef = docRef.collection("products").doc(safeSlug(prod.product_key));
+        batch.set(prodRef, prod);
+      }
+      await batch.commit();
+    } catch (batchErr) {
+      console.warn("Could not batch write products subcollection:", batchErr.message);
+    }
 
     return res.json({
       status: "synced",
@@ -276,15 +300,30 @@ app.get("/api/public/stores/:storeSlug", async (req, res) => {
       return res.status(400).json({ error: "Store slug is required." });
     }
 
-    const doc = await firestore.collection("online_stores").doc(slug).get();
+    const docRef = firestore.collection("online_stores").doc(slug);
+    const doc = await docRef.get();
     if (!doc.exists) {
       return res.status(404).json({ error: "Online store not found. Publish the store from CinchPOS first." });
     }
 
     const data = doc.data();
+    let products = [];
+    try {
+      const subSnap = await docRef.collection("products").where("status", "==", "Active").get();
+      if (!subSnap.empty) {
+        subSnap.forEach((d) => products.push(d.data()));
+      }
+    } catch (subErr) {
+      console.warn("Could not read subcollection:", subErr.message);
+    }
+
+    if (!products.length) {
+      products = (data.products || []).filter((p) => (p.status || "Active") === "Active");
+    }
+
     return res.json({
       store: data.store,
-      products: (data.products || []).filter((p) => (p.status || "Active") === "Active")
+      products
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Online store could not be loaded." });
@@ -315,7 +354,16 @@ app.post("/api/public/stores/:storeSlug/checkout", async (req, res) => {
     }
 
     const requestedItems = Array.isArray(payload.items) ? payload.items : [];
-    const products = Array.isArray(record.products) ? record.products : [];
+    let products = Array.isArray(record.products) && record.products.length ? record.products : [];
+    if (!products.length) {
+      try {
+        const subSnap = await docRef.collection("products").get();
+        if (!subSnap.empty) {
+          products = [];
+          subSnap.forEach((d) => products.push(d.data()));
+        }
+      } catch (e) {}
+    }
     const productMap = new Map(products.map((p) => [p.product_key || p.id, p]));
     const orderItems = [];
     const updatedProducts = products.map((p) => ({ ...p }));
