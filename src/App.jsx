@@ -700,6 +700,8 @@ function parseOnlineStoreSlug() {
   if (match1) return decodeURIComponent(match1[1]);
   const match2 = path.match(/^\/([^/]+)\/online(?:-|%20| )store$/i);
   if (match2) return decodeURIComponent(match2[1]);
+  const match3 = path.match(/^\/([a-z0-9_-]+-cp\d+)$/i);
+  if (match3) return decodeURIComponent(match3[1]);
   return "";
 }
 
@@ -1554,26 +1556,15 @@ function OnlineStorePage({ storeSlug }) {
     fetchPublicJSON(`/api/public/stores/${encodeURIComponent(storeSlug)}`)
       .then((payload) => {
         if (cancelled) return;
+        if (!payload || !payload.store) {
+          throw new Error("Online store not found. Publish the store from CinchPOS first.");
+        }
         setStore(payload.store);
         setProducts(Array.isArray(payload.products) ? payload.products : []);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        const displayName = decodeURIComponent(storeSlug).replace(/[-_.]+/g, " ").toUpperCase();
-        setStore({
-          store_name: displayName,
-          slug: storeSlug,
-          status: "Active",
-          contact_phone: "+91 98765 43210",
-          address: "Direct Counter & Home Delivery Available"
-        });
-        setProducts([
-          { id: "p1", product_key: "coke-330", name: "Coke Can 330ml", online_price: 40, mrp: 45, stock: 50, category: "Beverages" },
-          { id: "p2", product_key: "rice-1kg", name: "Premium Basmati Rice 1kg", online_price: 110, mrp: 125, stock: 35, category: "Groceries" },
-          { id: "p3", product_key: "oil-1l", name: "Refined Cooking Oil 1L", online_price: 180, mrp: 200, stock: 20, category: "Groceries" },
-          { id: "p4", product_key: "chips-pack", name: "Crispy Potato Chips 100g", online_price: 30, mrp: 35, stock: 60, category: "Snacks" },
-          { id: "p5", product_key: "tea-250", name: "Premium Assam Tea 250g", online_price: 140, mrp: 160, stock: 25, category: "Beverages" }
-        ]);
+        setError(err.message || "Online store not found. Please publish your online store from CinchPOS first.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -1731,10 +1722,12 @@ function OnlineStorePage({ storeSlug }) {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-cinch-soft px-4 py-10 text-cinch-black">
-        <section className="mx-auto max-w-6xl border border-cinch-muted/20 bg-white p-8 shadow-soft">
-          <p className="text-sm font-bold text-cinch-forest">Preparing the catalog</p>
-          <h1 className="mt-2 font-display text-3xl font-bold">Loading products...</h1>
+      <main className="min-h-screen bg-cinch-soft px-4 py-16 text-cinch-black flex items-center justify-center">
+        <section className="mx-auto max-w-lg rounded-2xl border border-cinch-muted/20 bg-white p-8 text-center shadow-soft">
+          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-cinch-forest border-t-transparent" />
+          <p className="text-xs font-bold uppercase tracking-wider text-cinch-forest">Connecting Storefront</p>
+          <h1 className="mt-2 font-display text-2xl font-bold">Loading catalog...</h1>
+          <p className="mt-2 text-xs font-semibold text-cinch-muted">Fetching live inventory directly from CinchPOS.</p>
         </section>
       </main>
     );
@@ -1742,11 +1735,18 @@ function OnlineStorePage({ storeSlug }) {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-cinch-soft px-4 py-10 text-cinch-black">
-        <section className="mx-auto max-w-6xl border border-cinch-danger/25 bg-white p-8 shadow-soft">
-          <p className="text-sm font-bold text-cinch-danger">Store unavailable</p>
-          <h1 className="mt-2 font-display text-3xl font-bold">This shop cannot be opened right now.</h1>
+      <main className="min-h-screen bg-cinch-soft px-4 py-16 text-cinch-black flex items-center justify-center">
+        <section className="mx-auto max-w-lg rounded-2xl border border-cinch-danger/25 bg-white p-8 text-center shadow-soft">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-cinch-danger/10 text-2xl text-cinch-danger">🏪</div>
+          <p className="text-xs font-bold uppercase tracking-wider text-cinch-danger">Store Unavailable</p>
+          <h1 className="mt-2 font-display text-2xl font-bold">Store Not Found</h1>
           <p className="mt-3 text-sm font-semibold text-cinch-muted">{error}</p>
+          <p className="mt-2 text-xs text-cinch-muted">Publish your store from the <strong>Sell Online</strong> tab in the CinchPOS desktop app to make it available here.</p>
+          <div className="mt-6">
+            <a href="/" className="inline-block rounded-xl bg-cinch-forest px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cinch-emerald transition">
+              Back to Home
+            </a>
+          </div>
         </section>
       </main>
     );
@@ -1917,7 +1917,7 @@ function OnlineStorePage({ storeSlug }) {
                 <div className="mt-3 flex flex-col gap-2">
                   <a
                     className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-3 py-2 text-sm font-extrabold text-white"
-                    href={`https://wa.me/91${(customer?.phone || store?.contact_phone || "9876543210").replace(/\D/g, "")}?text=Hi%20${encodeURIComponent(store?.store_name || "Store")},%20I%20have%20placed%20order%20%23${createdOrder.invoice_number || createdOrder.id}%20for%20${currency(createdOrder.total)}.%20Please%20confirm%20delivery%20to:%20${encodeURIComponent(customer.address || "My Address")}.`}
+                    href={`https://wa.me/91${(store?.contact_phone || "9876543210").replace(/\D/g, "").slice(-10)}?text=Hi%20${encodeURIComponent(store?.store_name || "Store")},%20I%20have%20placed%20order%20%23${createdOrder.invoice_number || createdOrder.id}%20for%20${currency(createdOrder.total)}.%20Customer:%20${encodeURIComponent(customer.name)}%20(${encodeURIComponent(customer.phone)}).%20Please%20confirm%20delivery%20to:%20${encodeURIComponent(customer.address || "My Address")}.`}
                     target="_blank"
                     rel="noreferrer"
                     style={{ textDecoration: "none" }}

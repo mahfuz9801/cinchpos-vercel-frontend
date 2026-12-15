@@ -223,7 +223,7 @@ app.all("/api/online-store/sync", async (req, res) => {
       address: String(store.address || "").trim(),
       logo_url: String(store.logo_url || store.logoUrl || "").trim(),
       status: String(store.status || "Active"),
-      public_url: `https://cinchpos.in/${slug}/online-store`,
+      public_url: String(store.public_url || `https://www.cinchpos.in/store/${slug}`).trim(),
       created_at: String(store.created_at || new Date().toISOString()),
       updated_at: new Date().toISOString()
     };
@@ -372,6 +372,7 @@ app.post("/api/public/stores/:storeSlug/checkout", async (req, res) => {
     // Save order in online_orders and update store stock
     await firestore.collection("online_orders").doc(order.id).set({
       store: record.store,
+      store_slug: slug,
       order
     });
     await docRef.update({
@@ -385,6 +386,65 @@ app.post("/api/public/stores/:storeSlug/checkout", async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Checkout could not be completed." });
+  }
+});
+
+// CinchPOS Desktop: Retrieve online orders for this store
+app.get("/api/online-store/orders", async (req, res) => {
+  try {
+    const slug = safeSlug(req.query.slug);
+    const syncToken = String(req.query.sync_token || req.headers["x-cinchpos-sync-token"] || "").trim();
+    if (!slug) {
+      return res.status(400).json({ error: "slug is required." });
+    }
+    const storeDoc = await firestore.collection("online_stores").doc(slug).get();
+    if (!storeDoc.exists) {
+      return res.json({ orders: [], count: 0 });
+    }
+    const storeData = storeDoc.data();
+    if (syncToken && storeData.sync_token_hash && hashSyncToken(syncToken) !== storeData.sync_token_hash) {
+      return res.status(403).json({ error: "Invalid store sync token." });
+    }
+
+    const snapshot = await firestore
+      .collection("online_orders")
+      .where("store_slug", "==", slug)
+      .limit(100)
+      .get();
+
+    const orders = [];
+    snapshot.forEach((doc) => {
+      const d = doc.data();
+      if (d?.order) orders.push(d.order);
+    });
+
+    orders.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    return res.json({ orders, count: orders.length });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Could not retrieve orders." });
+  }
+});
+
+// CinchPOS Desktop: Update order status
+app.patch("/api/online-store/orders/:orderId", async (req, res) => {
+  try {
+    const orderId = safeId(req.params.orderId);
+    const status = String(req.body?.status || "").trim();
+    if (!orderId || !status) {
+      return res.status(400).json({ error: "orderId and status are required." });
+    }
+    const orderRef = firestore.collection("online_orders").doc(orderId);
+    const doc = await orderRef.get();
+    if (!doc.exists) {
+      return res.status(404).json({ error: "Order not found." });
+    }
+    await orderRef.update({
+      "order.status": status,
+      "order.updated_at": new Date().toISOString()
+    });
+    return res.json({ status: "updated", orderId, newStatus: status });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Could not update order status." });
   }
 });
 
