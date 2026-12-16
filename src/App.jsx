@@ -1707,6 +1707,10 @@ function OnlineStorePage({ storeSlug }) {
       setCheckoutError("Please enter a valid 10 digit phone number.");
       return;
     }
+    if (!customer.address.trim()) {
+      setCheckoutError("Please enter your complete delivery address.");
+      return;
+    }
     if (!cartLines.length) {
       setCheckoutError("Please add at least one product to the cart.");
       return;
@@ -1966,8 +1970,8 @@ function OnlineStorePage({ storeSlug }) {
               <label className="grid gap-1 text-xs font-bold text-cinch-muted">Email <span className="font-medium">(optional)</span>
                 <input className="rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" type="email" placeholder="name@example.com" value={customer.email} onChange={(event) => setCustomer((current) => ({ ...current, email: event.target.value }))} />
               </label>
-              <label className="grid gap-1 text-xs font-bold text-cinch-muted">Delivery address <span className="font-medium">(optional)</span>
-                <textarea className="min-h-20 rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" placeholder="Address" value={customer.address} onChange={(event) => setCustomer((current) => ({ ...current, address: event.target.value }))} />
+              <label className="grid gap-1 text-xs font-bold text-cinch-muted">Delivery address <span className="text-cinch-danger">*</span>
+                <textarea className="min-h-20 rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" placeholder="Complete delivery address (house/flat, street, area, pincode)" value={customer.address} onChange={(event) => setCustomer((current) => ({ ...current, address: event.target.value }))} required />
               </label>
               {checkoutError ? <p className="bg-cinch-danger/10 px-3 py-2 text-sm font-bold text-cinch-danger">{checkoutError}</p> : null}
               <button className="rounded-lg bg-cinch-forest px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={checkoutBusy || !cartLines.length}>

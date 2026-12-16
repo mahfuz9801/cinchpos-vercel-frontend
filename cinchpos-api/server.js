@@ -443,11 +443,16 @@ app.post("/api/public/stores/:storeSlug/checkout", async (req, res) => {
     const customerName = String(customer.name || "").trim();
     const customerPhone = String(customer.phone || "").replace(/\D+/g, "").slice(-10);
 
+    const customerAddress = String(customer.address || "").trim();
+
     if (!customerName) {
       return res.status(400).json({ error: "Customer name is required." });
     }
     if (!/^\d{10}$/.test(customerPhone)) {
       return res.status(400).json({ error: "A valid 10 digit phone number is required." });
+    }
+    if (!customerAddress) {
+      return res.status(400).json({ error: "Complete delivery address is required." });
     }
 
     const requestedItems = Array.isArray(payload.items) ? payload.items : [];
