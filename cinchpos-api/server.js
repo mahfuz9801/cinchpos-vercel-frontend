@@ -192,7 +192,7 @@ app.get("/api/admin/devices", async (req, res) => {
   }
 
   try {
-    const snapshot = await firestore.collection("devices").orderBy("lastSeenAt", "desc").limit(300).get();
+    const snapshot = await firestore.collection("devices").limit(300).get();
     const devices = snapshot.docs.map((doc) => {
       const d = doc.data();
       return {
@@ -200,6 +200,10 @@ app.get("/api/admin/devices", async (req, res) => {
         firstSeenAt: parseToIso(d.firstSeenAt),
         lastSeenAt: parseToIso(d.lastSeenAt)
       };
+    }).sort((a, b) => {
+      const timeA = new Date(a.lastSeenAt || 0).getTime();
+      const timeB = new Date(b.lastSeenAt || 0).getTime();
+      return timeB - timeA;
     });
     return res.json({ devices, generatedAt: new Date().toISOString() });
   } catch (err) {
@@ -539,18 +543,26 @@ app.get("/api/online-store/orders", async (req, res) => {
       return res.status(403).json({ error: "Invalid store sync token." });
     }
 
-    const snapshot = await firestore
-      .collection("online_orders")
-      .where("store_slug", "==", slug)
-      .limit(100)
-      .get();
+    const publicCode = storeData?.store?.public_code;
+    const ordersMap = new Map();
 
-    const orders = [];
-    snapshot.forEach((doc) => {
+    const [snap1, snap2] = await Promise.all([
+      firestore.collection("online_orders").where("store_slug", "==", slug).limit(100).get(),
+      publicCode
+        ? firestore.collection("online_orders").where("store.public_code", "==", publicCode).limit(100).get()
+        : Promise.resolve({ forEach: () => {} })
+    ]);
+
+    snap1.forEach((doc) => {
       const d = doc.data();
-      if (d?.order) orders.push(d.order);
+      if (d?.order) ordersMap.set(d.order.id, d.order);
+    });
+    snap2.forEach((doc) => {
+      const d = doc.data();
+      if (d?.order) ordersMap.set(d.order.id, d.order);
     });
 
+    const orders = Array.from(ordersMap.values());
     orders.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     return res.json({ orders, count: orders.length });
   } catch (err) {
