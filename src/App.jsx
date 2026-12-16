@@ -281,8 +281,8 @@ function OwnerPortalPage() {
     const ms = parseTimestamp(d.lastSeenAt);
     return ms && now - ms <= 24 * 60 * 60 * 1000;
   }).length;
-  const macCount = devices.filter((d) => /mac/i.test(d.platform)).length;
   const winCount = devices.filter((d) => /win/i.test(d.platform)).length;
+  const macCount = devices.filter((d) => /mac|darwin/i.test(d.platform) && !/win/i.test(d.platform)).length;
   const latestCount = devices.filter((d) => String(d.appVersion).includes("1.0.18")).length;
 
   const filteredDevices = devices.filter((device) => {
@@ -300,6 +300,25 @@ function OwnerPortalPage() {
       device.platform?.toLowerCase().includes(q) ||
       device.appVersion?.toLowerCase().includes(q)
     );
+  });
+
+  const formatPlatformLabel = (rawPlatform) => {
+    if (!rawPlatform) return "💻 Desktop";
+    const p = String(rawPlatform).toLowerCase();
+    if (p.includes("win")) {
+      if (p.includes("10.0") || p.includes("11")) return "🪟 Windows 10/11";
+      return "🪟 Windows";
+    }
+    if (p.includes("macintosh") || p.includes("mac os") || p.includes("darwin") || (p.includes("mac") && !p.includes("chrome"))) {
+      if (p.includes("arm") || p.includes("apple silicon")) return "🍎 macOS (Apple Silicon)";
+      return "🍎 macOS";
+    }
+    if (p.includes("linux")) return "🐧 Linux";
+    return "💻 Desktop";
+  };
+
+  const sortedDevices = [...filteredDevices].sort((a, b) => {
+    return parseTimestamp(b.lastSeenAt) - parseTimestamp(a.lastSeenAt);
   });
 
   const saveAccessKey = (event) => {
@@ -595,7 +614,7 @@ function OwnerPortalPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-cinch-muted/10">
-                {filteredDevices.map((device) => {
+                {sortedDevices.map((device) => {
                   const statusInfo = getDeviceStatusInfo(device);
                   const isLatest = String(device.appVersion).includes("1.0.18");
                   return (
@@ -644,10 +663,9 @@ function OwnerPortalPage() {
                       </td>
 
                       {/* Platform */}
-                      <td className="px-5 py-4 text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
-                        <span className="inline-flex items-center gap-1.5">
-                          {/mac/i.test(device.platform) ? "🍎" : /win/i.test(device.platform) ? "🪟" : "💻"}
-                          {device.platform}
+                      <td className="px-5 py-4 text-xs font-semibold text-cinch-muted dark:text-cinch-slate" title={device.platform}>
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          {formatPlatformLabel(device.platform)}
                         </span>
                       </td>
 
