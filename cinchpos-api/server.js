@@ -285,10 +285,10 @@ app.all("/api/online-store/sync", async (req, res) => {
     try {
       await docRef.set(record);
     } catch (setErr) {
-      // Fallback if full payload exceeds single doc size: save stripped references in main doc
+      // Fallback if full payload exceeds single doc size: keep text data and URLs under 250KB
       const lightweight = cleanedProducts.map((p) => ({
         ...p,
-        image_url: p.image_url.startsWith("data:") ? "" : p.image_url
+        image_url: p.image_url.length > 250000 ? "" : p.image_url
       }));
       await docRef.set({
         ...record,
@@ -296,17 +296,32 @@ app.all("/api/online-store/sync", async (req, res) => {
       });
     }
 
-    // Save individual products into subcollection so each gets full 1MB storage quota
-    try {
-      const batch = firestore.batch();
-      for (const prod of cleanedProducts) {
-        const prodRef = docRef.collection("products").doc(safeSlug(prod.product_key));
-        batch.set(prodRef, prod);
+    // Save individual products into subcollection in safe chunks of 25 so each product gets independent 1MB storage quota
+    const writeSubcollectionChunks = async (targetRef) => {
+      const CHUNK_SIZE = 25;
+      for (let i = 0; i < cleanedProducts.length; i += CHUNK_SIZE) {
+        const chunk = cleanedProducts.slice(i, i + CHUNK_SIZE);
+        const batch = firestore.batch();
+        for (const prod of chunk) {
+          const prodRef = targetRef.collection("products").doc(safeSlug(prod.product_key));
+          batch.set(prodRef, prod);
+        }
+        try {
+          await batch.commit();
+        } catch (batchErr) {
+          console.warn(`Chunk ${i} batch error, saving individually:`, batchErr.message);
+          for (const prod of chunk) {
+            try {
+              await targetRef.collection("products").doc(safeSlug(prod.product_key)).set(prod);
+            } catch (indErr) {
+              console.error(`Failed to save ${prod.name}:`, indErr.message);
+            }
+          }
+        }
       }
-      await batch.commit();
-    } catch (batchErr) {
-      console.warn("Could not batch write products subcollection:", batchErr.message);
-    }
+    };
+
+    await writeSubcollectionChunks(docRef);
 
     // Also update any alias documents with the same public_code or store ID so previous slugs (e.g. store-name-cp000001) always serve latest products
     if (cleanedStore.public_code) {
@@ -317,13 +332,16 @@ app.all("/api/online-store/sync", async (req, res) => {
           .get();
         for (const aliasDoc of aliasDocs.docs) {
           if (aliasDoc.id !== slug) {
-            await aliasDoc.ref.set(record);
-            const aliasBatch = firestore.batch();
-            for (const prod of cleanedProducts) {
-              const pRef = aliasDoc.ref.collection("products").doc(safeSlug(prod.product_key));
-              aliasBatch.set(pRef, prod);
+            try {
+              await aliasDoc.ref.set(record);
+            } catch (aSetErr) {
+              const lightweight = cleanedProducts.map((p) => ({
+                ...p,
+                image_url: p.image_url.length > 250000 ? "" : p.image_url
+              }));
+              await aliasDoc.ref.set({ ...record, products: lightweight });
             }
-            await aliasBatch.commit();
+            await writeSubcollectionChunks(aliasDoc.ref);
           }
         }
       } catch (aliasErr) {
@@ -350,8 +368,25 @@ app.get("/api/public/stores/:storeSlug", async (req, res) => {
       return res.status(400).json({ error: "Store slug is required." });
     }
 
-    const docRef = firestore.collection("online_stores").doc(slug);
-    const doc = await docRef.get();
+    let docRef = firestore.collection("online_stores").doc(slug);
+    let doc = await docRef.get();
+    if (!doc.exists) {
+      const codeMatch = slug.match(/cp\d+$/i);
+      if (codeMatch) {
+        const publicCode = codeMatch[0].toUpperCase();
+        try {
+          const snap = await firestore
+            .collection("online_stores")
+            .where("store.public_code", "==", publicCode)
+            .limit(1)
+            .get();
+          if (!snap.empty) {
+            doc = snap.docs[0];
+            docRef = doc.ref;
+          }
+        } catch (e) {}
+      }
+    }
     if (!doc.exists) {
       return res.status(404).json({ error: "Online store not found. Publish the store from CinchPOS first." });
     }
