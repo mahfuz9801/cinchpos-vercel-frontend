@@ -220,7 +220,13 @@ function OwnerPortalPage() {
       } catch {
         throw new Error("The device service returned an unexpected response.");
       }
-      if (!response.ok) throw new Error(payload.error || "Could not load devices.");
+      if (!response.ok) {
+        if (response.status === 401) {
+          window.sessionStorage.removeItem("cinchpos-owner-key");
+          setAccessKey("");
+        }
+        throw new Error(payload.error || "Could not load devices.");
+      }
       setDevices(Array.isArray(payload.devices) ? payload.devices : []);
       setLastRefreshedAt(Date.now());
     } catch (requestError) {
@@ -378,6 +384,11 @@ function OwnerPortalPage() {
               placeholder="Enter Owner Key (e.g. cinchpos-admin-2026)"
               autoFocus
             />
+            {error ? (
+              <p className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+                {error}
+              </p>
+            ) : null}
             <button
               className="flex items-center justify-center gap-2 rounded-xl bg-cinch-forest px-4 py-3.5 font-display text-sm font-black text-white shadow-lg transition hover:bg-cinch-emerald hover:text-cinch-black"
               type="submit"

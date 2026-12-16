@@ -87,12 +87,20 @@ async function verifyAdminKey(req) {
   try {
     const doc = await firestore.collection("config").doc("admin").get();
     if (doc.exists) {
-      const stored = doc.data()?.ownerKey;
+      const data = doc.data() || {};
+      const stored = data.ownerKey;
       if (stored && received === stored) return true;
+      const allowed = Array.isArray(data.allowedKeys) ? data.allowedKeys : [];
+      if (allowed.includes(received)) return true;
     }
   } catch {}
 
-  return received === "cinchpos-admin-2026";
+  const defaultKeys = [
+    "cinchpos-admin-2026",
+    "Mahfuz@980",
+    "Mahfuz@980cinchpos-admin-2026"
+  ];
+  return defaultKeys.includes(received);
 }
 
 // ----------------------
