@@ -244,16 +244,32 @@ function OwnerPortalPage() {
 
   const now = Date.now();
 
+  const parseTimestamp = (val) => {
+    if (!val) return 0;
+    if (typeof val === "number") return val;
+    if (typeof val === "string") {
+      const t = new Date(val).getTime();
+      return isNaN(t) ? 0 : t;
+    }
+    if (typeof val === "object") {
+      if (typeof val._seconds === "number") return val._seconds * 1000;
+      if (typeof val.seconds === "number") return val.seconds * 1000;
+    }
+    const t = new Date(val).getTime();
+    return isNaN(t) ? 0 : t;
+  };
+
   const getDeviceStatusInfo = (device) => {
-    const diffMs = now - new Date(device.lastSeenAt || 0).getTime();
+    const lastSeenMs = parseTimestamp(device.lastSeenAt);
+    const diffMs = Math.max(0, now - lastSeenMs);
     if (String(device.status).toLowerCase() === "offline") {
       return { status: "offline", label: "Offline (closed)", color: "zinc" };
     }
     // Accommodate 10-minute heartbeat interval from installed desktop builds
-    if (diffMs <= 12 * 60 * 1000) {
+    if (lastSeenMs && diffMs <= 12 * 60 * 1000) {
       return { status: "active", label: "Active Now", color: "green" };
     }
-    if (diffMs <= 30 * 60 * 1000) {
+    if (lastSeenMs && diffMs <= 30 * 60 * 1000) {
       return { status: "idle", label: "Idle / Away", color: "amber" };
     }
     return { status: "offline", label: "Offline", color: "zinc" };
@@ -261,7 +277,10 @@ function OwnerPortalPage() {
 
   const activeNowCount = devices.filter((d) => getDeviceStatusInfo(d).status === "active").length;
   const idleCount = devices.filter((d) => getDeviceStatusInfo(d).status === "idle").length;
-  const activeTodayCount = devices.filter((d) => now - new Date(d.lastSeenAt || 0).getTime() <= 24 * 60 * 60 * 1000).length;
+  const activeTodayCount = devices.filter((d) => {
+    const ms = parseTimestamp(d.lastSeenAt);
+    return ms && now - ms <= 24 * 60 * 60 * 1000;
+  }).length;
   const macCount = devices.filter((d) => /mac/i.test(d.platform)).length;
   const winCount = devices.filter((d) => /win/i.test(d.platform)).length;
   const latestCount = devices.filter((d) => String(d.appVersion).includes("1.0.18")).length;
@@ -299,8 +318,9 @@ function OwnerPortalPage() {
   };
 
   const formatRelativeTime = (isoString) => {
-    if (!isoString) return "Never";
-    const diffMs = Math.max(0, now - new Date(isoString).getTime());
+    const timeMs = parseTimestamp(isoString);
+    if (!timeMs) return "Never";
+    const diffMs = Math.max(0, now - timeMs);
     const seconds = Math.floor(diffMs / 1000);
     if (seconds < 15) return "Just now";
     if (seconds < 60) return `${seconds}s ago`;
@@ -648,8 +668,8 @@ function OwnerPortalPage() {
                         <div className="font-bold text-cinch-black dark:text-cinch-soft">
                           {formatRelativeTime(device.lastSeenAt)}
                         </div>
-                        <small className="block text-[11px] text-cinch-muted dark:text-cinch-slate" title={new Date(device.lastSeenAt).toLocaleString()}>
-                          {new Date(device.lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        <small className="block text-[11px] text-cinch-muted dark:text-cinch-slate" title={parseTimestamp(device.lastSeenAt) ? new Date(parseTimestamp(device.lastSeenAt)).toLocaleString() : ""}>
+                          {parseTimestamp(device.lastSeenAt) ? new Date(parseTimestamp(device.lastSeenAt)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "--:--"}
                         </small>
                       </td>
 
@@ -707,8 +727,9 @@ function parseOnlineStoreSlug() {
 
 function publicApiCandidates(path) {
   const sameOrigin = window.location.origin.replace(/\/+$/, "");
+  const cloudRunApi = "https://cinchpos-api-907267205699.us-central1.run.app";
   const localBackend = "http://127.0.0.1:5001";
-  return [...new Set([publicApiBaseUrl, sameOrigin, localBackend].filter(Boolean))]
+  return [...new Set([publicApiBaseUrl, sameOrigin, cloudRunApi, localBackend].filter(Boolean))]
     .map((baseUrl) => `${baseUrl}${path}`);
 }
 

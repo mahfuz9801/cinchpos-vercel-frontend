@@ -36,6 +36,12 @@ app.use(cors({
 
 app.use(express.json({ limit: "15mb" }));
 
+// Ensure API responses are never cached by CDN so live inventory updates reflect immediately
+app.use((req, res, next) => {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  next();
+});
+
 // Helper functions
 function safeId(value) {
   return String(value || "").trim().replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 128);
@@ -164,6 +170,20 @@ app.get("/api/admin/heartbeat", async (req, res) => {
   }
 });
 
+function parseToIso(val) {
+  if (!val) return new Date().toISOString();
+  if (typeof val === "string") return val;
+  if (val && typeof val.toDate === "function") return val.toDate().toISOString();
+  if (val && typeof val._seconds === "number") return new Date(val._seconds * 1000).toISOString();
+  if (val && typeof val.seconds === "number") return new Date(val.seconds * 1000).toISOString();
+  try {
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
 // Admin Telemetry: List devices
 app.get("/api/admin/devices", async (req, res) => {
   const isAuthorized = await verifyAdminKey(req);
@@ -173,7 +193,14 @@ app.get("/api/admin/devices", async (req, res) => {
 
   try {
     const snapshot = await firestore.collection("devices").orderBy("lastSeenAt", "desc").limit(300).get();
-    const devices = snapshot.docs.map((doc) => doc.data());
+    const devices = snapshot.docs.map((doc) => {
+      const d = doc.data();
+      return {
+        ...d,
+        firstSeenAt: parseToIso(d.firstSeenAt),
+        lastSeenAt: parseToIso(d.lastSeenAt)
+      };
+    });
     return res.json({ devices, generatedAt: new Date().toISOString() });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Could not load devices." });
