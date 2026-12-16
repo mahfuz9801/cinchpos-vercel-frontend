@@ -1595,6 +1595,7 @@ function OnlineStorePage({ storeSlug }) {
   const [activeCategory, setActiveCategory] = useState("All");
   const [cart, setCart] = useState({});
   const [customer, setCustomer] = useState({ name: "", phone: "", email: "", address: "" });
+  const [paymentMethod, setPaymentMethod] = useState("COD"); // "COD" or "UPI"
   const [checkoutError, setCheckoutError] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
@@ -1721,7 +1722,11 @@ function OnlineStorePage({ storeSlug }) {
       const payload = await fetchPublicJSON(`/api/public/stores/${encodeURIComponent(storeSlug)}/checkout`, {
         method: "POST",
         body: JSON.stringify({
-          customer,
+          customer: {
+            ...customer,
+            payment_method: paymentMethod === "COD" ? "Cash on Delivery" : "UPI"
+          },
+          payment_method: paymentMethod === "COD" ? "Cash on Delivery" : "UPI",
           items: cartLines.map((line) => ({
             product_key: line.productKey,
             quantity: line.quantity
@@ -1973,20 +1978,100 @@ function OnlineStorePage({ storeSlug }) {
               <label className="grid gap-1 text-xs font-bold text-cinch-muted">Delivery address <span className="text-cinch-danger">*</span>
                 <textarea className="min-h-20 rounded-lg border border-cinch-muted/30 px-3 py-2.5 text-sm font-semibold text-cinch-black outline-none focus:border-cinch-emerald" placeholder="Complete delivery address (house/flat, street, area, pincode)" value={customer.address} onChange={(event) => setCustomer((current) => ({ ...current, address: event.target.value }))} required />
               </label>
+
+              <div className="grid gap-2">
+                <span className="text-xs font-bold text-cinch-muted">Payment Option</span>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 transition ${paymentMethod === "COD" ? "border-cinch-forest bg-cinch-forest/5 ring-1 ring-cinch-forest" : "border-cinch-muted/30 hover:border-cinch-muted/60"}`}>
+                    <input
+                      type="radio"
+                      name="payment_method"
+                      value="COD"
+                      checked={paymentMethod === "COD"}
+                      onChange={() => setPaymentMethod("COD")}
+                      className="accent-cinch-forest"
+                    />
+                    <div className="min-w-0">
+                      <strong className="block text-xs font-bold text-cinch-black">Cash on Delivery</strong>
+                      <small className="block text-[11px] text-cinch-muted">Pay at delivery / counter</small>
+                    </div>
+                  </label>
+
+                  <label className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 transition ${paymentMethod === "UPI" ? "border-cinch-forest bg-cinch-forest/5 ring-1 ring-cinch-forest" : "border-cinch-muted/30 hover:border-cinch-muted/60"}`}>
+                    <input
+                      type="radio"
+                      name="payment_method"
+                      value="UPI"
+                      checked={paymentMethod === "UPI"}
+                      onChange={() => setPaymentMethod("UPI")}
+                      className="accent-cinch-forest"
+                    />
+                    <div className="min-w-0">
+                      <strong className="block text-xs font-bold text-cinch-black">Instant UPI</strong>
+                      <small className="block text-[11px] text-cinch-muted">GPay, PhonePe, Paytm, QR</small>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
               {checkoutError ? <p className="bg-cinch-danger/10 px-3 py-2 text-sm font-bold text-cinch-danger">{checkoutError}</p> : null}
               <button className="rounded-lg bg-cinch-forest px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={checkoutBusy || !cartLines.length}>
-                {checkoutBusy ? "Placing order..." : "Checkout"}
+                {checkoutBusy ? "Placing order..." : (paymentMethod === "UPI" ? "Proceed to UPI Payment" : "Place Order (Cash on Delivery)")}
               </button>
             </form>
 
             {createdOrder ? (
               <div className="mt-5 rounded-xl border border-cinch-emerald/40 bg-cinch-mint/20 p-4">
-                <strong className="block text-sm text-cinch-forest">Order Placed: #{createdOrder.invoice_number || createdOrder.id}</strong>
-                <p className="mt-1 text-xs font-semibold text-cinch-muted">Your order has been recorded. Total: {currency(createdOrder.total)}</p>
+                <div className="flex items-center justify-between">
+                  <strong className="block text-sm text-cinch-forest">Order Placed: #{createdOrder.invoice_number || createdOrder.id}</strong>
+                  <span className="rounded-full bg-cinch-forest/15 px-2.5 py-0.5 text-xs font-bold text-cinch-forest">
+                    {createdOrder.payment_method || (paymentMethod === "UPI" ? "UPI" : "Cash on Delivery")}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs font-semibold text-cinch-muted">Total: {currency(createdOrder.total)} | Status: {createdOrder.payment_status || "Pending"}</p>
+
+                {(createdOrder.payment_method === "UPI" || paymentMethod === "UPI") ? (
+                  <div className="my-3 rounded-xl border border-cinch-forest/25 bg-white p-3.5 text-center shadow-sm">
+                    <p className="text-xs font-bold uppercase tracking-wider text-cinch-forest">Instant UPI Payment</p>
+                    <p className="mt-0.5 text-xs text-cinch-muted">Scan QR with Google Pay, PhonePe, Paytm, or BHIM</p>
+                    <div className="my-3 flex justify-center">
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=${(store?.upi_id || "6291708436@paytm")}&pn=${encodeURIComponent(store?.store_name || "CinchPOS Store")}&am=${createdOrder.total}&cu=INR&tn=${encodeURIComponent(`Order ${createdOrder.invoice_number || createdOrder.id}`)}`)}`}
+                        alt="UPI Payment QR Code"
+                        className="h-40 w-40 rounded-xl border p-1.5 shadow-sm"
+                      />
+                    </div>
+                    <div className="flex items-center justify-center gap-2">
+                      <code className="rounded bg-cinch-soft px-2.5 py-1 text-xs font-mono font-bold text-cinch-black border">
+                        {store?.upi_id || "6291708436@paytm"}
+                      </code>
+                      <button
+                        type="button"
+                        className="rounded border border-cinch-muted/30 bg-white px-2 py-1 text-xs font-bold text-cinch-forest hover:border-cinch-forest"
+                        onClick={() => navigator.clipboard?.writeText(store?.upi_id || "6291708436@paytm").then(() => alert("UPI ID copied!"))}
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <div className="mt-3">
+                      <a
+                        href={`upi://pay?pa=${encodeURIComponent(store?.upi_id || "6291708436@paytm")}&pn=${encodeURIComponent(store?.store_name || "CinchPOS Store")}&am=${createdOrder.total}&cu=INR&tn=${encodeURIComponent(`Order ${createdOrder.invoice_number || createdOrder.id}`)}`}
+                        className="inline-block w-full rounded-lg bg-cinch-forest px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-cinch-emerald transition"
+                      >
+                        Pay on Mobile (Open GPay / PhonePe / Paytm)
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="my-3 rounded-lg border border-cinch-muted/20 bg-white p-3 text-xs font-semibold text-cinch-muted">
+                    Payment Option: <strong className="text-cinch-black">Cash on Delivery</strong>. Please keep {currency(createdOrder.total)} ready upon delivery.
+                  </div>
+                )}
+
                 <div className="mt-3 flex flex-col gap-2">
                   <a
                     className="flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-3 py-2 text-sm font-extrabold text-white"
-                    href={`https://wa.me/91${(store?.contact_phone || "9876543210").replace(/\D/g, "").slice(-10)}?text=Hi%20${encodeURIComponent(store?.store_name || "Store")},%20I%20have%20placed%20order%20%23${createdOrder.invoice_number || createdOrder.id}%20for%20${currency(createdOrder.total)}.%20Customer:%20${encodeURIComponent(customer.name)}%20(${encodeURIComponent(customer.phone)}).%20Please%20confirm%20delivery%20to:%20${encodeURIComponent(customer.address || "My Address")}.`}
+                    href={`https://wa.me/91${(store?.contact_phone || "9876543210").replace(/\D/g, "").slice(-10)}?text=Hi%20${encodeURIComponent(store?.store_name || "Store")},%20I%20have%20placed%20order%20%23${createdOrder.invoice_number || createdOrder.id}%20for%20${currency(createdOrder.total)}.%20Payment:%20${encodeURIComponent(createdOrder.payment_method || (paymentMethod === "UPI" ? "UPI" : "Cash on Delivery"))}.%20Customer:%20${encodeURIComponent(customer.name)}%20(${encodeURIComponent(customer.phone)}).%20Please%20confirm%20delivery%20to:%20${encodeURIComponent(customer.address || "My Address")}.`}
                     target="_blank"
                     rel="noreferrer"
                     style={{ textDecoration: "none" }}

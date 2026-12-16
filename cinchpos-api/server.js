@@ -219,6 +219,25 @@ app.get("/api/admin/devices", async (req, res) => {
   }
 });
 
+// Admin Telemetry: Delete / dismiss stale device
+app.delete("/api/admin/devices/:deviceId", async (req, res) => {
+  const isAuthorized = await verifyAdminKey(req);
+  if (!isAuthorized) {
+    return res.status(401).json({ error: "Owner access is required." });
+  }
+
+  try {
+    const deviceId = safeId(req.params.deviceId);
+    if (!deviceId) {
+      return res.status(400).json({ error: "deviceId is required." });
+    }
+    await firestore.collection("devices").doc(deviceId).delete();
+    return res.json({ status: "deleted", deviceId });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Could not delete device." });
+  }
+});
+
 // Online Store: Sync products & catalog from desktop
 app.all("/api/online-store/sync", async (req, res) => {
   if (!["POST", "PUT"].includes(req.method)) {
@@ -261,6 +280,7 @@ app.all("/api/online-store/sync", async (req, res) => {
       contact_email: String(store.contact_email || store.contactEmail || "").trim(),
       address: String(store.address || "").trim(),
       logo_url: String(store.logo_url || store.logoUrl || "").trim(),
+      upi_id: String(store.upi_id || store.upiId || "").trim(),
       status: String(store.status || "Active"),
       public_url: String(store.public_url || `https://www.cinchpos.in/store/${slug}`).trim(),
       created_at: String(store.created_at || new Date().toISOString()),
@@ -505,6 +525,8 @@ app.post("/api/public/stores/:storeSlug/checkout", async (req, res) => {
 
     const total = numberValue(orderItems.reduce((sum, item) => sum + item.total, 0));
     const now = new Date().toISOString();
+    const paymentMethod = String(payload.payment_method || payload.paymentMethod || "Cash on Delivery").trim();
+    const paymentStatus = paymentMethod === "Cash on Delivery" ? "Cash on Delivery" : (paymentMethod === "UPI" ? "Pending UPI Verification" : "Unpaid");
     const order = {
       id: makeOrderId(),
       invoice_number: makeInvoiceNumber(),
@@ -512,10 +534,11 @@ app.post("/api/public/stores/:storeSlug/checkout", async (req, res) => {
       customer_phone: customerPhone,
       customer_email: String(customer.email || "").trim(),
       customer_address: String(customer.address || "").trim(),
+      payment_method: paymentMethod,
       items: orderItems,
       total,
       status: "Placed",
-      payment_status: "Unpaid",
+      payment_status: paymentStatus,
       created_at: now
     };
 
