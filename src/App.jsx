@@ -193,7 +193,13 @@ function App() {
 }
 
 function OwnerPortalPage() {
-  const [accessKey, setAccessKey] = useState(() => window.sessionStorage.getItem("cinchpos-owner-key") || "");
+  const [accessKey, setAccessKey] = useState(() => {
+    try {
+      return window.localStorage.getItem("cinchpos-owner-key") || window.sessionStorage.getItem("cinchpos-owner-key") || "";
+    } catch {
+      return "";
+    }
+  });
   const [draftKey, setDraftKey] = useState("");
   const [devices, setDevices] = useState([]);
   const [error, setError] = useState("");
@@ -203,6 +209,13 @@ function OwnerPortalPage() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastRefreshedAt, setLastRefreshedAt] = useState(() => Date.now());
   const [copiedDeviceId, setCopiedDeviceId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadDevices = async (key = accessKey) => {
     if (!key) return;
@@ -222,7 +235,10 @@ function OwnerPortalPage() {
       }
       if (!response.ok) {
         if (response.status === 401) {
-          window.sessionStorage.removeItem("cinchpos-owner-key");
+          try {
+            window.localStorage.removeItem("cinchpos-owner-key");
+            window.sessionStorage.removeItem("cinchpos-owner-key");
+          } catch {}
           setAccessKey("");
         }
         throw new Error(payload.error || "Could not load devices.");
@@ -237,6 +253,31 @@ function OwnerPortalPage() {
     }
   };
 
+  const deleteDevice = async (deviceId) => {
+    if (!deviceId || !accessKey) return;
+    if (!window.confirm(`Remove device ${deviceId} from monitor?`)) return;
+    setDeletingId(deviceId);
+    try {
+      const res = await fetch(`/api/admin/devices/${encodeURIComponent(deviceId)}`, {
+        method: "DELETE",
+        headers: { "x-cinchpos-admin-key": accessKey }
+      });
+      if (res.ok) {
+        setDevices((prev) => prev.filter((d) => d.deviceId !== deviceId));
+      }
+    } catch {}
+    setDeletingId("");
+  };
+
+  const handleLock = () => {
+    try {
+      window.localStorage.removeItem("cinchpos-owner-key");
+      window.sessionStorage.removeItem("cinchpos-owner-key");
+    } catch {}
+    setAccessKey("");
+    setDevices([]);
+  };
+
   useEffect(() => { loadDevices(); }, []);
 
   // Real-time polling every 8 seconds when auto-refresh is active
@@ -247,8 +288,6 @@ function OwnerPortalPage() {
     }, 8000);
     return () => window.clearInterval(timer);
   }, [accessKey, autoRefresh]);
-
-  const now = Date.now();
 
   const parseTimestamp = (val) => {
     if (!val) return 0;
@@ -331,7 +370,10 @@ function OwnerPortalPage() {
     event.preventDefault();
     const nextKey = draftKey.trim();
     if (!nextKey) return;
-    window.sessionStorage.setItem("cinchpos-owner-key", nextKey);
+    try {
+      window.localStorage.setItem("cinchpos-owner-key", nextKey);
+      window.sessionStorage.setItem("cinchpos-owner-key", nextKey);
+    } catch {}
     setAccessKey(nextKey);
     loadDevices(nextKey);
   };
@@ -455,11 +497,7 @@ function OwnerPortalPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                window.sessionStorage.removeItem("cinchpos-owner-key");
-                setAccessKey("");
-                setDevices([]);
-              }}
+              onClick={handleLock}
               className="rounded-xl border border-cinch-muted/20 bg-white px-3 py-2 text-xs font-bold text-cinch-muted transition hover:bg-rose-50 hover:text-rose-600 dark:bg-cinch-panel dark:hover:bg-rose-950/40"
             >
               Lock
@@ -489,7 +527,7 @@ function OwnerPortalPage() {
               </span>
             </div>
             <p className="mt-2 text-xs font-semibold text-cinch-muted dark:text-cinch-slate">
-              Desktop counters actively heartbeating within the last 2 minutes
+              Desktop counters actively heartbeating within the last 10 minutes
             </p>
           </div>
 
@@ -702,19 +740,30 @@ function OwnerPortalPage() {
                         </small>
                       </td>
 
-                      {/* Device ID */}
+                      {/* Device ID & Actions */}
                       <td className="whitespace-nowrap px-5 py-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => copyDeviceId(device.deviceId)}
-                          title="Click to copy full device ID"
-                          className="group inline-flex items-center gap-1 font-mono text-xs font-medium text-cinch-muted transition hover:text-cinch-forest dark:text-cinch-slate dark:hover:text-cinch-mint"
-                        >
-                          <span>{device.deviceId?.slice(0, 14)}...</span>
-                          <span className="text-[10px] opacity-60 group-hover:opacity-100">
-                            {copiedDeviceId === device.deviceId ? "✓ Copied" : "📋"}
-                          </span>
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => copyDeviceId(device.deviceId)}
+                            title="Click to copy full device ID"
+                            className="group inline-flex items-center gap-1 font-mono text-xs font-medium text-cinch-muted transition hover:text-cinch-forest dark:text-cinch-slate dark:hover:text-cinch-mint"
+                          >
+                            <span>{device.deviceId?.slice(0, 14)}...</span>
+                            <span className="text-[10px] opacity-60 group-hover:opacity-100">
+                              {copiedDeviceId === device.deviceId ? "✓ Copied" : "📋"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteDevice(device.deviceId)}
+                            disabled={deletingId === device.deviceId}
+                            title="Remove this device record from monitor"
+                            className="rounded-lg p-1 text-xs text-cinch-muted transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                          >
+                            {deletingId === device.deviceId ? "..." : "🗑️"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
